@@ -1,0 +1,3233 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>رصد برو | منصة حجز ومعالجة النقاط والشهادات - التعليم الثانوي الجزائري</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.18/index.css');
+    @import url('https://cdn.jsdelivr.net/npm/@fontsource/amiri@5.0.18/index.css');
+
+    :root {
+      --font-ui: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
+      --font-cert: 'Amiri', 'Traditional Arabic', Georgia, serif;
+    }
+
+    body {
+      font-family: var(--font-ui);
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    .font-cert {
+      font-family: var(--font-cert);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Grade Input Styling */
+    .grade-input {
+      width: 68px;
+      text-align: center;
+      font-weight: 700;
+      border-radius: 0.5rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.3rem 0.25rem;
+      transition: all 0.15s ease;
+      background: #ffffff;
+    }
+    .grade-input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+    .grade-input.invalid {
+      border-color: #dc2626;
+      background-color: #fef2f2;
+      color: #b91c1c;
+    }
+
+    /* Certificate Styles */
+    .cert-frame {
+      position: relative;
+      background: #ffffff;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+    }
+    .cert-male {
+      border: 10px double #1d4ed8;
+      background: radial-gradient(circle at top right, #eff6ff 0%, #ffffff 45%, #f0f9ff 100%);
+    }
+    .cert-male .cert-accent { color: #1e3a8a; }
+    .cert-male .cert-badge { background: linear-gradient(135deg, #1d4ed8, #0284c7); color: #ffffff; }
+    .cert-male .cert-line { border-color: #93c5fd; }
+
+    .cert-female {
+      border: 10px double #be123c;
+      background: radial-gradient(circle at top right, #fff1f2 0%, #ffffff 45%, #fdf2f8 100%);
+    }
+    .cert-female .cert-accent { color: #881337; }
+    .cert-female .cert-badge { background: linear-gradient(135deg, #be123c, #e11d48); color: #ffffff; }
+    .cert-female .cert-line { border-color: #fda4af; }
+
+    /* Print Rules */
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        background: #ffffff;
+      }
+      .print-page-break {
+        page-break-after: always;
+        break-after: page;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="رصد برو" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-w-sm no-print"></div>
+
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40 no-print">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center shadow-lg">
+          <i data-lucide="graduation-cap" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight leading-tight">رصد برو <span class="text-emerald-400 text-sm font-bold">RasdPro DZ</span></h1>
+          <p class="text-xs text-slate-300" id="header-subtitle">منصة حجز ومعالجة النقاط والشهادات — التعليم الثانوي الجزائري</p>
+        </div>
+      </div>
+
+      <!-- Term Switcher & Quick Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex bg-slate-800 p-1 rounded-lg border border-slate-700 text-xs font-bold">
+          <button type="button" data-term="T1" class="term-btn px-2.5 py-1.5 rounded-md transition bg-blue-600 text-white">الفصل 1</button>
+          <button type="button" data-term="T2" class="term-btn px-2.5 py-1.5 rounded-md transition text-slate-300 hover:text-white">الفصل 2</button>
+          <button type="button" data-term="T3" class="term-btn px-2.5 py-1.5 rounded-md transition text-slate-300 hover:text-white">الفصل 3</button>
+        </div>
+
+        <button type="button" id="btn-export-xlsx" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>تصدير للرقمنة</span>
+        </button>
+
+        <button type="button" id="btn-open-settings" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold transition">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span>الإعدادات والهوية</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="bg-slate-800/90 border-t border-slate-700">
+      <div class="max-w-7xl mx-auto px-4 flex items-center gap-1 overflow-x-auto">
+        <button type="button" data-tab="import" class="nav-tab flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 border-blue-400 text-white whitespace-nowrap transition">
+          <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+          <span>1. الاستيراد والبيانات</span>
+        </button>
+        <button type="button" data-tab="grades" class="nav-tab flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap transition">
+          <i data-lucide="table-2" class="w-4 h-4"></i>
+          <span>2. حجز النقاط</span>
+        </button>
+        <button type="button" data-tab="remarks" class="nav-tab flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap transition">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>3. التقديرات والإرشادات</span>
+        </button>
+        <button type="button" data-tab="stats" class="nav-tab flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>4. الإحصائيات والمقارنة والاستدراك</span>
+        </button>
+        <button type="button" data-tab="certificates" class="nav-tab flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap transition">
+          <i data-lucide="award" class="w-4 h-4"></i>
+          <span>5. طباعة الشهادات</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 no-print">
+
+    <!-- ==================== TAB 1: IMPORT & METADATA ==================== -->
+    <section id="tab-import" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Upload Box -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-800">الخطوة الأولى: رفع ملف حجز النقاط (الرقمنة)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">يدعم ملفات الإكسل الرسمية لوزارة التربية الوطنية (.xlsx / .xls) مع الحفاظ الكامل على الأكواد عند التصدير.</p>
+            </div>
+            <button type="button" id="btn-load-demo" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold border border-blue-200 transition">
+              <i data-lucide="database" class="w-4 h-4"></i>
+              <span>تحميل بيانات تجريبية (3 فصول)</span>
+            </button>
+          </div>
+
+          <div id="dropzone" class="border-2 border-dashed border-blue-300 bg-blue-50/40 hover:bg-blue-50 rounded-2xl p-8 text-center cursor-pointer transition">
+            <input type="file" id="xlsx-file-input" accept=".xlsx,.xls" class="hidden" />
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md mb-3">
+              <i data-lucide="file-up" class="w-7 h-7"></i>
+            </div>
+            <p class="text-base font-bold text-slate-800">اسحب ملف الإكسل وأفلته هنا، أو انقر للاختيار</p>
+            <p class="text-xs text-slate-500 mt-1">سيتم استخراج الأستاذ، المؤسسة، الولاية، الأفواج، الشعب، المعاملات، وقوائم التلاميذ تلقائياً</p>
+            <p class="text-xs font-bold text-blue-700 mt-3" id="upload-status-text">جاهز لاستقبال ملف الفصل الحالي</p>
+          </div>
+
+          <!-- Backup / Restore JSON -->
+          <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <span class="text-xs text-slate-500">احفظ نسخة احتياطية للفصول الثلاثة للعمل على أي حاسوب أو للمقارنة السنوية:</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-backup-json" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>حفظ نسخة (.json)</span>
+              </button>
+              <label class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>استرجاع نسخة</span>
+                <input type="file" id="json-restore-input" accept=".json" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Extracted Institutional Metadata -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+          <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+            <i data-lucide="building-2" class="w-5 h-5 text-blue-600"></i>
+            <span>البيانات المستخرجة</span>
+          </h3>
+          <div class="space-y-2.5 text-xs">
+            <div>
+              <label class="block text-slate-500 font-bold mb-1">الأستاذ(ة)</label>
+              <input type="text" id="meta-teacher" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-slate-800 focus:border-blue-500 focus:outline-none" placeholder="اسم ولقب الأستاذ" />
+            </div>
+            <div>
+              <label class="block text-slate-500 font-bold mb-1">المؤسسة التربوية</label>
+              <input type="text" id="meta-school" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-slate-800 focus:border-blue-500 focus:outline-none" placeholder="اسم الثانوية" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-slate-500 font-bold mb-1">مديرية التربية</label>
+                <input type="text" id="meta-wilaya" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-slate-800 focus:border-blue-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-slate-500 font-bold mb-1">السنة الدراسية</label>
+                <input type="text" id="meta-year" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-slate-800 focus:border-blue-500 focus:outline-none" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-slate-500 font-bold mb-1">المادة المسندة</label>
+              <input type="text" id="meta-subject" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-slate-800 focus:border-blue-500 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Extracted Classes Cards -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+            <i data-lucide="layers" class="w-5 h-5 text-emerald-600"></i>
+            <span>الأفواج التربوية المستخرجة والمعاملات الرسمية</span>
+          </h3>
+          <span class="text-xs text-slate-500" id="classes-summary-badge">0 أفواج</span>
+        </div>
+        <div id="classes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: GRADE ENTRY ==================== -->
+    <section id="tab-grades" class="tab-panel hidden space-y-4">
+      <!-- Class Selector Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2" id="grade-class-pills"></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-2.5"></i>
+            <input type="text" id="student-search" placeholder="بحث بالاسم أو اللقب..." class="pr-9 pl-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:border-blue-500 focus:outline-none w-48" />
+          </div>
+          <button type="button" id="btn-toggle-voice" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition">
+            <i data-lucide="mic" class="w-4 h-4"></i>
+            <span>حجز شفهي (صوتي)</span>
+          </button>
+          <button type="button" id="btn-toggle-ocr" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">
+            <i data-lucide="camera" class="w-4 h-4"></i>
+            <span>كاميرا / صورة (OCR)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Voice Entry Drawer (Hidden by default) -->
+      <div id="voice-panel" class="hidden bg-indigo-950 text-white rounded-2xl p-5 shadow-lg space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center animate-pulse">
+              <i data-lucide="mic" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-extrabold">الحجز الشفهي السريع للنقاط (مجاني بالكامل عبر المتصفح)</h3>
+              <p class="text-xs text-indigo-200">اختر العمود وانطق النقاط بالترتيب (مثلاً: "14.5" أو "خمسة عشر ونصف") وسينتقل المؤشر تلقائياً للتلميذ الموالي.</p>
+            </div>
+          </div>
+          <button type="button" id="btn-close-voice" class="text-indigo-300 hover:text-white text-xs font-bold px-2 py-1 rounded bg-indigo-900">إغلاق</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-2">
+          <select id="voice-column" class="bg-indigo-900 border border-indigo-700 rounded-lg px-3 py-1.5 text-xs font-bold text-white">
+            <option value="cc">التقييم المستمر /20</option>
+            <option value="oral">شفوي / تطبيقي /20</option>
+            <option value="test">معدل الفروض /20</option>
+            <option value="exam">الاختبار /20</option>
+          </select>
+          <select id="voice-lang" class="bg-indigo-900 border border-indigo-700 rounded-lg px-3 py-1.5 text-xs font-bold text-white">
+            <option value="ar-DZ">العربية (الجزائر)</option>
+            <option value="fr-FR">الفرنسية (FR)</option>
+            <option value="en-US">الإنجليزية (EN)</option>
+          </select>
+          <button type="button" id="btn-start-voice" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 transition">
+            <i data-lucide="play" class="w-4 h-4"></i>
+            <span>بدء الاستماع</span>
+          </button>
+          <button type="button" id="btn-stop-voice" class="hidden px-4 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition">
+            <i data-lucide="square" class="w-4 h-4"></i>
+            <span>إيقاف</span>
+          </button>
+          <span id="voice-target-student" class="text-xs font-bold text-emerald-300 bg-indigo-900/80 px-3 py-1.5 rounded-lg">التلميذ الحالي: --</span>
+        </div>
+        <div class="bg-indigo-900/60 rounded-xl p-3 text-xs text-indigo-100 flex items-center justify-between">
+          <span id="voice-transcript">النص المسموع سيظهر هنا...</span>
+          <span class="text-indigo-300" id="voice-hint">قل "التالي" للتجاوز أو "تراجع" للعودة</span>
+        </div>
+      </div>
+
+      <!-- Camera / Image OCR Drawer (Hidden by default) -->
+      <div id="ocr-panel" class="hidden bg-white rounded-2xl border-2 border-amber-300 p-5 shadow-lg space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+              <i data-lucide="scan-line" class="w-5 h-5 text-amber-600"></i>
+              <span>استخراج النقاط من صورة (JPG/PNG) أو كاميرا الهاتف/الحاسوب</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">يعمل مجاناً عبر محرك Tesseract OCR المدمج، أو عبر مفتاح Gemini المجاني (من الإعدادات) لقراءة خط اليد بدقة عالية.</p>
+          </div>
+          <button type="button" id="btn-close-ocr" class="text-slate-500 hover:text-slate-800 text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100">إغلاق</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="space-y-3">
+            <div class="flex flex-wrap gap-2">
+              <label class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition">
+                <i data-lucide="image-plus" class="w-4 h-4"></i>
+                <span>رفع صورة ورقة النقاط</span>
+                <input type="file" id="ocr-file-input" accept="image/*" class="hidden" />
+              </label>
+              <button type="button" id="btn-start-camera" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition">
+                <i data-lucide="video" class="w-4 h-4"></i>
+                <span>فتح الكاميرا</span>
+              </button>
+              <button type="button" id="btn-capture-camera" class="hidden px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition">
+                <i data-lucide="aperture" class="w-4 h-4"></i>
+                <span>التقاط الصورة</span>
+              </button>
+            </div>
+            <div class="relative bg-slate-100 rounded-xl overflow-hidden border border-slate-200 min-h-[180px] flex items-center justify-center">
+              <video id="ocr-video" class="hidden w-full max-h-60 object-contain" autoplay playsinline></video>
+              <img id="ocr-preview" class="hidden w-full max-h-60 object-contain" alt="معاينة الورقة" />
+              <canvas id="ocr-canvas" class="hidden"></canvas>
+              <p id="ocr-empty-hint" class="text-xs text-slate-400 p-4 text-center">قم برفع صورة JPG/PNG أو تشغيل الكاميرا لالتقاط عمود النقاط</p>
+            </div>
+          </div>
+
+          <div class="space-y-3 flex flex-col justify-between">
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="text-xs font-bold text-slate-600">العمود المستهدف:</label>
+                <select id="ocr-target-col" class="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-slate-50">
+                  <option value="cc">التقييم المستمر /20</option>
+                  <option value="oral">شفوي / تطبيقي /20</option>
+                  <option value="test">معدل الفروض /20</option>
+                  <option value="exam">الاختبار /20</option>
+                </select>
+                <button type="button" id="btn-run-ocr" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition">
+                  <i data-lucide="cpu" class="w-4 h-4"></i>
+                  <span>قراءة النقاط الآن</span>
+                </button>
+              </div>
+              <div id="ocr-progress-bar" class="hidden text-xs font-bold text-blue-700 bg-blue-50 px-3 py-2 rounded-lg">جاري تحليل الصورة...</div>
+              <label class="block text-xs font-bold text-slate-600">النقاط المستخرجة (نقطة في كل سطر — يمكنك التعديل قبل الاعتماد):</label>
+              <textarea id="ocr-extracted-text" rows="5" class="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-mono focus:border-blue-500 focus:outline-none" placeholder="مثال:&#10;14.5&#10;12&#10;16.25"></textarea>
+            </div>
+            <button type="button" id="btn-apply-ocr" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">
+              اعتماد النقاط وإدراجها في الجدول بالترتيب
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Class Formula Info Strip -->
+      <div id="active-class-banner" class="bg-slate-100 border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"></div>
+
+      <!-- Grades Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-600">
+                <th class="py-3 px-3 w-10 text-center">#</th>
+                <th class="py-3 px-3">اللقب والاسم</th>
+                <th class="py-3 px-2 text-center w-16">الجنس</th>
+                <th class="py-3 px-2 text-center">التقييم المستمر</th>
+                <th class="py-3 px-2 text-center" id="th-oral">شفوي / تطبيقي</th>
+                <th class="py-3 px-2 text-center">معدل الفروض</th>
+                <th class="py-3 px-2 text-center">الاختبار (/20)</th>
+                <th class="py-3 px-2 text-center bg-blue-50/70 text-blue-900">المعدل (/20)</th>
+                <th class="py-3 px-2 text-center w-16">غائب</th>
+                <th class="py-3 px-3 min-w-[160px]">التقديرات (Obs)</th>
+                <th class="py-3 px-3 min-w-[180px]">الإرشادات (Cons)</th>
+              </tr>
+            </thead>
+            <tbody id="grades-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: REMARKS & ADVICE ==================== -->
+    <section id="tab-remarks" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-800">محرك التقديرات والإرشادات التربوية (3 لغات)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">اللغة التي تختارها هنا هي التي تُكتب في الجدول وتُصدّر إلى ملف الإكسل.</p>
+          </div>
+          <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+            <button type="button" data-rlang="ar" class="rlang-btn px-3 py-1.5 rounded-lg bg-blue-600 text-white transition">العربية</button>
+            <button type="button" data-rlang="fr" class="rlang-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">Français</button>
+            <button type="button" data-rlang="en" class="rlang-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">English</button>
+          </div>
+        </div>
+
+        <!-- 3 Modes Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl border border-slate-200 p-4 bg-slate-50/70 flex flex-col justify-between gap-3">
+            <div>
+              <span class="inline-flex items-center gap-1 text-xs font-extrabold text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200 mb-2">
+                <i data-lucide="pen-line" class="w-3.5 h-3.5 text-slate-600"></i> الوضع 1: يدوي حر
+              </span>
+              <p class="text-xs text-slate-600 leading-relaxed">تحكم كامل ويدوي دون أي تعبئة تلقائية؛ يمكنك التعديل المباشر في القائمة أسفله بأي لغة من اللغات الثلاث.</p>
+            </div>
+            <button type="button" id="btn-remarks-clear" class="w-full py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold transition">
+              مسح الملاحظات للكتابة اليدوية
+            </button>
+          </div>
+
+          <div class="rounded-2xl border border-blue-200 p-4 bg-blue-50/40 flex flex-col justify-between gap-3">
+            <div>
+              <span class="inline-flex items-center gap-1 text-xs font-extrabold text-blue-800 bg-white px-2.5 py-1 rounded-lg border border-blue-200 mb-2">
+                <i data-lucide="book-open-check" class="w-3.5 h-3.5 text-blue-600"></i> الوضع 2: اقتراح مسبق حسب المعدل
+              </span>
+              <p class="text-xs text-slate-600 leading-relaxed">بنك عبارات تربوية منوعة (لا تتكرر حرفياً) مصنفة حسب شرائح المعدل، تمزج بين التشجيع والعتاب اللطيف للأولياء والطلبة.</p>
+            </div>
+            <button type="button" id="btn-remarks-preset" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-sm">
+              تطبيق الاقتراحات المسبقة على الفوج
+            </button>
+          </div>
+
+          <div class="rounded-2xl border border-emerald-200 p-4 bg-emerald-50/40 flex flex-col justify-between gap-3">
+            <div>
+              <span class="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-emerald-200 mb-2">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-600"></i> الوضع 3: إنشاء ذكي تربوي (AI مجاني)
+              </span>
+              <p class="text-xs text-slate-600 leading-relaxed">يحلل نقاط التلميذ الأربعة (الفارق بين الفرض والاختبار والشفوي والمستمر) ويصوغ ملاحظة إبداعية مخصصة لكل تلميذ وتنبيه تربوي للولي.</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" id="btn-remarks-ai-local" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm">
+                توليد ذكي مجاني
+              </button>
+              <button type="button" id="btn-remarks-ai-all" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition" title="تطبيق على جميع الأفواج">
+                لكل الأفواج
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Remarks Review & Manual Edit Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2" id="remarks-class-pills"></div>
+          <span class="text-xs font-bold text-slate-500" id="remarks-lang-indicator">اللغة النشطة: العربية</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600">
+                <th class="py-3 px-3 w-10 text-center">#</th>
+                <th class="py-3 px-3 w-44">التلميذ</th>
+                <th class="py-3 px-2 w-20 text-center">المعدل</th>
+                <th class="py-3 px-3">التقديرات (Obs) — موجهة للتلميذ</th>
+                <th class="py-3 px-3">الإرشادات (Cons) — عتاب وتشجيع للأولياء والتلميذ</th>
+                <th class="py-3 px-2 w-20 text-center">تجديد</th>
+              </tr>
+            </thead>
+            <tbody id="remarks-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: STATS, COMPARISON & REMEDIAL ==================== -->
+    <section id="tab-stats" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-xs font-bold text-slate-600">نطاق الإحصائيات:</label>
+          <select id="stats-scope" class="border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold bg-slate-50"></select>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-print-stats" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>طباعة التقرير الإحصائي المفصل</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="stats-kpi-grid"></div>
+
+      <!-- Granular Cumulative Sub-Statistics Strip (<7, <8, <9, <10, >=10, >=12, >=14, >=16 + StdDev/Median) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+              <i data-lucide="gauge" class="w-4 h-4 text-blue-600"></i>
+              <span>الإحصائيات الجزئية والتراكمية الدقيقة (تحت 7، تحت 8، تحت 9، تحت 10...)</span>
+            </h3>
+            <p class="text-xs text-slate-500">توزيع تفصيلي دقيق على غرار محاضر مجالس الأقسام مع مؤشرات التجانس الإحصائي (الوسيط والانحراف المعياري).</p>
+          </div>
+          <div id="stats-advanced-badges" class="flex flex-wrap items-center gap-2 text-xs"></div>
+        </div>
+        <div id="stats-cumulative-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5"></div>
+      </div>
+
+      <!-- Unique Pedagogical Anomaly & Praise Radar -->
+      <div id="anomaly-radar-section" class="bg-white rounded-2xl border-2 border-indigo-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-indigo-950 flex items-center gap-2">
+              <i data-lucide="radar" class="w-5 h-5 text-indigo-600"></i>
+              <span>رادار الحالات غير المألوفة والتغييرات المفاجئة (إيجاباً وسلباً)</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">يكشف تلقائياً القفزات الاستثنائية التي تستدعي الثناء والتكريم، والانخفاضات أو الفجوات التقويمية التي تستدعي المعالجة والتدخل التربوي.</p>
+          </div>
+          <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+            <button type="button" data-rfilter="all" class="radar-filter-btn px-3 py-1 rounded-lg bg-indigo-600 text-white transition">الكل</button>
+            <button type="button" data-rfilter="negative" class="radar-filter-btn px-3 py-1 rounded-lg text-rose-700 hover:bg-white transition">سلبي (للمعالجة)</button>
+            <button type="button" data-rfilter="positive" class="radar-filter-btn px-3 py-1 rounded-lg text-emerald-700 hover:bg-white transition">إيجابي (للثناء)</button>
+          </div>
+        </div>
+        <div id="anomaly-radar-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Charts Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-3">توزيع التلاميذ حسب فئات المعدل</h3>
+          <div class="relative h-72">
+            <canvas id="chart-distribution"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-3">مقارنة النتائج بين الذكور والإناث</h3>
+          <div class="relative h-72">
+            <canvas id="chart-gender"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Term Comparison Chart & Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-800">المقارنة بين الفصول الثلاثة والمعدل السنوي</h3>
+            <p class="text-xs text-slate-500">تتبع تطور معدل القسم ونسبة النجاح عبر الفصل الأول والثاني والثالث.</p>
+          </div>
+        </div>
+        <div class="relative h-64">
+          <canvas id="chart-terms"></canvas>
+        </div>
+      </div>
+
+      <!-- Detailed Printable Breakdown Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <h3 class="text-sm font-extrabold text-slate-800 mb-3">جدول إحصائي تفصيلي لجميع الأفواج</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600">
+                <th class="py-2.5 px-3">الفوج التربوي</th>
+                <th class="py-2.5 px-2 text-center">المعامل</th>
+                <th class="py-2.5 px-2 text-center">العدد</th>
+                <th class="py-2.5 px-2 text-center">معدل القسم</th>
+                <th class="py-2.5 px-2 text-center">نسبة النجاح</th>
+                <th class="py-2.5 px-2 text-center">أعلى نقطة</th>
+                <th class="py-2.5 px-2 text-center">أدنى نقطة</th>
+                <th class="py-2.5 px-1.5 text-center text-rose-700">&lt;7</th>
+                <th class="py-2.5 px-1.5 text-center text-rose-600">7-8</th>
+                <th class="py-2.5 px-1.5 text-center text-orange-600">8-9</th>
+                <th class="py-2.5 px-1.5 text-center text-amber-600">9-10</th>
+                <th class="py-2.5 px-1.5 text-center">10-12</th>
+                <th class="py-2.5 px-1.5 text-center">12-14</th>
+                <th class="py-2.5 px-1.5 text-center">14-16</th>
+                <th class="py-2.5 px-1.5 text-center text-emerald-700">16-18</th>
+                <th class="py-2.5 px-1.5 text-center text-emerald-800">18+</th>
+              </tr>
+            </thead>
+            <tbody id="stats-classes-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Remedial (الاستدراك) Section — 1AS & 2AS ONLY -->
+      <div class="bg-white rounded-2xl border-2 border-amber-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-amber-900 flex items-center gap-2">
+              <i data-lucide="alert-circle" class="w-5 h-5 text-amber-600"></i>
+              <span>قائمة المعنيين بالاستدراك (السنة الأولى والثانية ثانوي فقط)</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">يُستثنى تلاميذ السنة الثالثة ثانوي تلقائياً. يمكنك ضبط مجال الاستدراك (الافتراضي: 9.00 إلى 9.99).</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label class="font-bold text-slate-600">من:</label>
+            <input type="number" id="remedial-min" value="9.00" step="0.25" min="0" max="20" class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-bold text-center" />
+            <label class="font-bold text-slate-600">إلى أقل من:</label>
+            <input type="number" id="remedial-max" value="10.00" step="0.25" min="0" max="20" class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-bold text-center" />
+            <button type="button" id="btn-print-remedial" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold inline-flex items-center gap-1.5 transition">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+              <span>طباعة قائمة الاستدراك</span>
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse text-xs">
+            <thead>
+              <tr class="bg-amber-50 border-b border-amber-200 font-extrabold text-amber-900">
+                <th class="py-2.5 px-3">#</th>
+                <th class="py-2.5 px-3">الفوج</th>
+                <th class="py-2.5 px-3">اللقب والاسم</th>
+                <th class="py-2.5 px-2 text-center">ف1</th>
+                <th class="py-2.5 px-2 text-center">ف2</th>
+                <th class="py-2.5 px-2 text-center">ف3</th>
+                <th class="py-2.5 px-2 text-center">المعدل المرجعي</th>
+                <th class="py-2.5 px-3">الوضعية</th>
+              </tr>
+            </thead>
+            <tbody id="remedial-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: CERTIFICATES ==================== -->
+    <section id="tab-certificates" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Certificate Controls -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+            <i data-lucide="sliders" class="w-5 h-5 text-blue-600"></i>
+            <span>إعدادات الشهادات التشجيعية</span>
+          </h2>
+
+          <div class="space-y-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">الفوج التربوي</label>
+              <select id="cert-class-select" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-slate-50"></select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">لغة الشهادة (كل الاحتمالات)</label>
+              <select id="cert-lang-mode" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-slate-50">
+                <option value="ar">العربية فقط</option>
+                <option value="en">الإنجليزية فقط (English)</option>
+                <option value="fr">الفرنسية فقط (Français)</option>
+                <option value="ar-en">مزدوجة: عربي + إنجليزي</option>
+                <option value="ar-fr">مزدوجة: عربي + فرنسي</option>
+                <option value="fr-en">مزدوجة: فرنسي + إنجليزي</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">أدنى معدل للطباعة</label>
+                <input type="number" id="cert-min-avg" value="14" step="0.5" min="0" max="20" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-center" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">أو معاينة تلميذ محدد</label>
+                <select id="cert-student-select" class="w-full px-2 py-2 rounded-xl border border-slate-200 font-bold bg-slate-50"></select>
+              </div>
+            </div>
+
+            <!-- Signatories Checkboxes -->
+            <div class="pt-3 border-t border-slate-100 space-y-2">
+              <p class="font-extrabold text-slate-700">الممضون على الشهادة (الترتيب: الناظر يميناً | المديرة وسطاً | الأستاذ يساراً)</p>
+              <label class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
+                <span class="flex items-center gap-2 font-bold">
+                  <input type="checkbox" id="sig-censor" checked class="rounded text-blue-600" />
+                  <span>إمضاء الناظر (يمين المديرة)</span>
+                </span>
+                <input type="text" id="sig-censor-label" value="الناظر" class="w-24 px-2 py-0.5 text-xs rounded border border-slate-200 bg-white text-center font-bold" />
+              </label>
+
+              <label class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
+                <span class="flex items-center gap-2 font-bold">
+                  <input type="checkbox" id="sig-director" checked class="rounded text-blue-600" />
+                  <span>إمضاء المديرة (الوسط)</span>
+                </span>
+                <input type="text" id="sig-director-label" value="المديرة" class="w-24 px-2 py-0.5 text-xs rounded border border-slate-200 bg-white text-center font-bold" />
+              </label>
+
+              <label class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
+                <span class="flex items-center gap-2 font-bold">
+                  <input type="checkbox" id="sig-teacher" checked class="rounded text-blue-600" />
+                  <span>إمضاء الأستاذ (يسار المديرة)</span>
+                </span>
+                <input type="text" id="sig-teacher-label" value="الأستاذ" class="w-24 px-2 py-0.5 text-xs rounded border border-slate-200 bg-white text-center font-bold" />
+              </label>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex flex-col gap-2">
+              <button type="button" id="btn-print-single-cert" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold inline-flex items-center justify-center gap-2 transition shadow">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                <span>طباعة هذه الشهادة (A4)</span>
+              </button>
+              <button type="button" id="btn-print-batch-certs" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold inline-flex items-center justify-center gap-2 transition shadow">
+                <i data-lucide="files" class="w-4 h-4"></i>
+                <span id="batch-cert-btn-label">طباعة جماعية للمتفوقين</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Certificate Preview -->
+        <div class="lg:col-span-2 space-y-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-600">معاينة مباشرة للشهادة (أزرق للذكور / أحمر للإناث تلقائياً):</span>
+            <span id="cert-theme-badge" class="px-2.5 py-1 rounded-full font-bold bg-blue-100 text-blue-800">قالب الذكور (أزرق)</span>
+          </div>
+          <div id="cert-preview-container"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Printable Hidden Container -->
+  <div id="print-area" class="hidden"></div>
+
+  <!-- Settings & Branding Modal -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-base font-extrabold flex items-center gap-2">
+          <i data-lucide="settings" class="w-5 h-5 text-emerald-400"></i>
+          <span>إعدادات الهوية البصرية والذكاء الاصطناعي المجاني</span>
+        </h3>
+        <button type="button" id="btn-close-settings" class="text-slate-300 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5 text-xs max-h-[75vh] overflow-y-auto">
+        <!-- Logos & Stamp -->
+        <div class="space-y-3">
+          <h4 class="font-extrabold text-slate-800 text-sm">الشعارات والختم الرقمي الشفاف للشهادات</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="border border-slate-200 rounded-xl p-3 text-center space-y-2">
+              <p class="font-bold text-slate-700">شعار الثانوية</p>
+              <div class="h-16 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">
+                <img id="preview-school-logo" class="max-h-14 hidden" alt="شعار الثانوية" />
+                <span id="placeholder-school-logo" class="text-slate-400">غير مرفوع</span>
+              </div>
+              <label class="block py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold cursor-pointer">
+                رفع الشعار
+                <input type="file" id="upload-school-logo" accept="image/*" class="hidden" />
+              </label>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl p-3 text-center space-y-2">
+              <p class="font-bold text-slate-700">شعار الأستاذ</p>
+              <div class="h-16 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">
+                <img id="preview-teacher-logo" class="max-h-14 hidden" alt="شعار الأستاذ" />
+                <span id="placeholder-teacher-logo" class="text-slate-400">غير مرفوع</span>
+              </div>
+              <label class="block py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold cursor-pointer">
+                رفع الشعار
+                <input type="file" id="upload-teacher-logo" accept="image/*" class="hidden" />
+              </label>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl p-3 text-center space-y-2">
+              <p class="font-bold text-slate-700">الختم / الإمضاء الشفاف</p>
+              <div class="h-16 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">
+                <img id="preview-stamp" class="max-h-14 hidden" alt="الختم الرقمي" />
+                <span id="placeholder-stamp" class="text-slate-400">PNG شفاف</span>
+              </div>
+              <label class="block py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer">
+                رفع الختم PNG
+                <input type="file" id="upload-stamp" accept="image/png,image/*" class="hidden" />
+              </label>
+            </div>
+          </div>
+          <button type="button" id="btn-clear-branding" class="text-rose-600 hover:underline font-bold">إزالة الشعارات والختم</button>
+        </div>
+
+        <!-- Optional Free Gemini API Key -->
+        <div class="pt-4 border-t border-slate-200 space-y-2">
+          <h4 class="font-extrabold text-slate-800 text-sm">مفتاح Gemini API المجاني (اختياري)</h4>
+          <p class="text-slate-500 leading-relaxed">
+            المنصة تعمل <strong>مجاناً 100% دون أي مفتاح</strong> (بقارئ الصور Tesseract ومحرك الصياغة التربوية المدمج). وإذا أردت دقة فائقة في قراءة خط اليد أو صياغة إضافية عبر Gemini 2.0 Flash المجاني، يمكنك إدخال مفتاحك المجاني من Google AI Studio (يُحفظ محلياً في متصفحك فقط):
+          </p>
+          <input type="password" id="gemini-api-key" placeholder="AIzaSy... (اختياري)" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:border-blue-500 focus:outline-none" />
+        </div>
+      </div>
+
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button type="button" id="btn-save-settings" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition">حفظ وإغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. OFFICIAL ALGERIAN SECONDARY COEFFICIENTS & FORMULAS DATABASE
+    // Grounded directly in the user's 8 uploaded official tables
+    // =========================================================================
+    const COEFFICIENTS_DB = {
+      '1AS': {
+        'آداب': {
+          'اللغة العربية': 5, 'اللغة الفرنسية': 3, 'اللغة الإنجليزية': 3, 'تاريخ وجغرافيا': 3,
+          'علوم إسلامية': 2, 'تربية بدنية': 1, 'رياضيات': 2, 'فيزياء': 2, 'علوم طبيعية': 2, 'إعلام آلي': 2
+        },
+        'علوم': {
+          'اللغة العربية': 3, 'اللغة الفرنسية': 2, 'اللغة الإنجليزية': 2, 'تاريخ وجغرافيا': 2,
+          'علوم إسلامية': 2, 'تربية بدنية': 1, 'رياضيات': 5, 'فيزياء': 4, 'علوم طبيعية': 4, 'إعلام آلي': 2, 'تكنولوجيا': 2
+        }
+      },
+      '2AS': {
+        'آداب وفلسفة': {
+          'اللغة العربية': 5, 'اللغة الفرنسية': 3, 'اللغة الإنجليزية': 3, 'فلسفة': 5, 'علوم إسلامية': 2,
+          'تاريخ وجغرافيا': 4, 'علوم طبيعية': 2, 'فيزياء': 2, 'رياضيات': 2, 'تربية بدنية': 1
+        },
+        'لغات أجنبية': {
+          'اللغة العربية': 4, 'اللغة الفرنسية': 4, 'اللغة الإنجليزية': 4, 'لغة أجنبية 3': 4,
+          'علوم إسلامية': 2, 'تاريخ وجغرافيا': 4, 'رياضيات': 2, 'تربية بدنية': 1
+        },
+        'رياضيات': {
+          'اللغة العربية': 2, 'رياضيات': 7, 'فيزياء': 6, 'علوم طبيعية': 2, 'علوم إسلامية': 2,
+          'تاريخ وجغرافيا': 2, 'اللغة الفرنسية': 2, 'اللغة الإنجليزية': 2, 'تربية بدنية': 1
+        },
+        'تقني رياضي': {
+          'اللغة العربية': 2, 'رياضيات': 6, 'فيزياء': 5, 'تكنولوجيا': 6, 'علوم إسلامية': 2,
+          'تاريخ وجغرافيا': 2, 'اللغة الفرنسية': 2, 'اللغة الإنجليزية': 2, 'تربية بدنية': 1
+        },
+        'تسيير واقتصاد': {
+          'اللغة العربية': 2, 'رياضيات': 3, 'تسيير محاسبي': 5, 'اقتصاد': 4, 'قانون': 2,
+          'علوم إسلامية': 2, 'تاريخ وجغرافيا': 3, 'اللغة الفرنسية': 2, 'اللغة الإنجليزية': 2, 'تربية بدنية': 1
+        },
+        'علوم تجريبية': {
+          'اللغة العربية': 2, 'رياضيات': 5, 'فيزياء': 5, 'علوم طبيعية': 6, 'علوم إسلامية': 2,
+          'تاريخ وجغرافيا': 2, 'اللغة الفرنسية': 2, 'اللغة الإنجليزية': 2, 'تربية بدنية': 1
+        }
+      },
+      '3AS': {
+        'آداب وفلسفة': {
+          'اللغة العربية': 6, 'اللغة الفرنسية': 3, 'اللغة الإنجليزية': 3, 'فلسفة': 6,
+          'علوم إسلامية': 2, 'تاريخ وجغرافيا': 4, 'رياضيات': 2, 'تربية بدنية': 1
+        },
+        'لغات أجنبية': {
+          'اللغة العربية': 5, 'اللغة الفرنسية': 5, 'اللغة الإنجليزية': 5, 'لغة أجنبية 3': 4,
+          'فلسفة': 2, 'علوم إسلامية': 2, 'تاريخ وجغرافيا': 2, 'رياضيات': 2, 'تربية بدنية': 1
+        },
+        'رياضيات': {
+          'اللغة العربية': 3, 'رياضيات': 7, 'فيزياء': 6, 'علوم طبيعية': 2, 'علوم إسلامية': 2,
+          'تاريخ وجغرافيا': 2, 'اللغة الفرنسية': 2, 'اللغة الإنجليزية': 2, 'فلسفة': 2, 'تربية بدنية': 1
+        },
+        'تقني رياضي': {
+          'اللغة العربية': 3, 'رياضيات': 6, 'فيزياء': 6, 'تكنولوجيا': 7, 'علوم إسلامية': 2,
+          'تاريخ وجغرافيا': 2, 'اللغة الفرنسية': 2, 'اللغة الإنجليزية': 2, 'فلسفة': 2, 'تربية بدنية': 1
+        },
+        'تسيير واقتصاد': {
+          'اللغة العربية': 3, 'رياضيات': 5, 'تسيير محاسبي': 6, 'اقتصاد': 5, 'قانون': 2,
+          'علوم إسلامية': 2, 'تاريخ وجغرافيا': 4, 'اللغة الفرنسية': 2, 'اللغة الإنجليزية': 2, 'فلسفة': 2, 'تربية بدنية': 1
+        },
+        'علوم تجريبية': {
+          'اللغة العربية': 3, 'رياضيات': 5, 'فيزياء': 5, 'علوم طبيعية': 6, 'علوم إسلامية': 2,
+          'تاريخ وجغرافيا': 2, 'اللغة الفرنسية': 2, 'اللغة الإنجليزية': 2, 'فلسفة': 2, 'تربية بدنية': 1
+        }
+      }
+    };
+
+    function detectLevelAndStream(className) {
+      const s = (className || '').replace(/[أإآ]/g, 'ا');
+      let level = '1AS';
+      if (s.includes('اولى') || /\b1\s*(as|ثانوي)/i.test(s)) level = '1AS';
+      else if (s.includes('ثانية') || /\b2\s*(as|ثانوي)/i.test(s)) level = '2AS';
+      else if (s.includes('ثالثة') || /\b3\s*(as|ثانوي)/i.test(s)) level = '3AS';
+
+      let stream = 'علوم';
+      if (level === '1AS') {
+        stream = s.includes('اداب') ? 'آداب' : 'علوم';
+      } else {
+        if (s.includes('اداب') || s.includes('فلسفة')) stream = 'آداب وفلسفة';
+        else if (s.includes('لغات')) stream = 'لغات أجنبية';
+        else if (s.includes('تقني')) stream = 'تقني رياضي';
+        else if (s.includes('تسيير') || s.includes('اقتصاد')) stream = 'تسيير واقتصاد';
+        else if (s.includes('رياضيات')) stream = 'رياضيات';
+        else stream = 'علوم تجريبية';
+      }
+      return { level, stream };
+    }
+
+    function normalizeSubjectKey(subj) {
+      const s = (subj || '').replace(/[أإآ]/g, 'ا');
+      if (s.includes('انجليز') || s.includes('اجنبية 2') || s.includes('اجنبية الثانية')) return 'اللغة الإنجليزية';
+      if (s.includes('فرنس') || s.includes('اجنبية 1') || s.includes('اجنبية الاولى')) return 'اللغة الفرنسية';
+      if (s.includes('عربية')) return 'اللغة العربية';
+      if (s.includes('المان') || s.includes('اسبان') || s.includes('ايطال') || s.includes('اجنبية 3')) return 'لغة أجنبية 3';
+      if (s.includes('فيزيا')) return 'فيزياء';
+      if (s.includes('طبيع')) return 'علوم طبيعية';
+      if (s.includes('رياضيات')) return 'رياضيات';
+      if (s.includes('تاريخ') || s.includes('جغرافيا')) return 'تاريخ وجغرافيا';
+      if (s.includes('اسلامية')) return 'علوم إسلامية';
+      if (s.includes('فلسفة')) return 'فلسفة';
+      if (s.includes('تكنولوجيا') || s.includes('هندسة')) return 'تكنولوجيا';
+      if (s.includes('اعلام')) return 'إعلام آلي';
+      if (s.includes('محاسبي')) return 'تسيير محاسبي';
+      if (s.includes('اقتصاد') || s.includes('مناجمنت')) return 'اقتصاد';
+      if (s.includes('قانون')) return 'قانون';
+      if (s.includes('بدنية')) return 'تربية بدنية';
+      return 'اللغة الإنجليزية';
+    }
+
+    function getFormulaType(subjectKey) {
+      const div5Langs = ['اللغة العربية', 'اللغة الفرنسية', 'اللغة الإنجليزية', 'لغة أجنبية 3'];
+      const div5TP = ['فيزياء', 'علوم طبيعية', 'تكنولوجيا', 'إعلام آلي'];
+      if (div5Langs.includes(subjectKey)) return { divisor: 5, hasOral: true, label: 'لغات: (مستمر + شفوي + فرض + اختبار×2) ÷ 5' };
+      if (div5TP.includes(subjectKey)) return { divisor: 5, hasOral: true, label: 'أعمال تطبيقية: (مستمر + تطبيقي + فرض + اختبار×2) ÷ 5' };
+      return { divisor: 4, hasOral: false, label: 'مواد أخرى: (مستمر + فرض + اختبار×2) ÷ 4' };
+    }
+
+    function lookupCoefficient(level, stream, subjectKey) {
+      return COEFFICIENTS_DB?.[level]?.[stream]?.[subjectKey] ?? 2;
+    }
+
+    function detectGenderFromMatricule(matricule, firstName = '') {
+      const m = String(matricule || '').trim();
+      if (m.length >= 2) {
+        const secondDigit = parseInt(m[1], 10);
+        if (!isNaN(secondDigit)) {
+          return secondDigit % 2 === 1 ? 'F' : 'M';
+        }
+      }
+      const femaleHints = ['مريم', 'سيرين', 'رميساء', 'نهال', 'وفاء', 'مرام', 'هند', 'رتاج', 'زينب', 'بسمة', 'كوثر', 'مروة', 'رواء', 'ملاك', 'دعاء', 'هديل', 'أماني', 'إكرام', 'أمينة', 'ياسمين', 'نور', 'سارة', 'آية', 'إيمان', 'فاطمة', 'خديجة', 'إيناس', 'لينا'];
+      if (femaleHints.some(h => firstName.includes(h))) return 'F';
+      return 'M';
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE & STORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'rasdpro_dz_state_v1';
+
+    let appState = {
+      activeTerm: 'T1',
+      activeTab: 'import',
+      activeClassId: null,
+      remarksLang: 'ar',
+      meta: {
+        teacher: 'أ. عيسات عبد المالك',
+        school: 'ثانوية الطيب العقبي (بوقرة)',
+        wilaya: 'مديرية التربية لولاية البليدة',
+        year: '2026-2027',
+        subject: 'اللغة الإنجليزية'
+      },
+      branding: {
+        schoolLogo: '',
+        teacherLogo: '',
+        stamp: '',
+        geminiKey: ''
+      },
+      terms: {
+        T1: { classes: [], originalFileName: '' },
+        T2: { classes: [], originalFileName: '' },
+        T3: { classes: [], originalFileName: '' }
+      }
+    };
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        // Storage quota or restricted sandbox: keep in-memory state seamlessly
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.terms) {
+            appState = { ...appState, ...parsed };
+            return true;
+          }
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function getCurrentTermObj() {
+      return appState.terms[appState.activeTerm];
+    }
+
+    function getActiveClass() {
+      const classes = getCurrentTermObj().classes;
+      if (!classes.length) return null;
+      let cls = classes.find(c => c.id === appState.activeClassId);
+      if (!cls) {
+        cls = classes[0];
+        appState.activeClassId = cls.id;
+      }
+      return cls;
+    }
+
+    function computeAverage(student, formulaType) {
+      if (student.absent) return null;
+      const cc = parseFloat(student.cc);
+      const oral = parseFloat(student.oral);
+      const test = parseFloat(student.test);
+      const exam = parseFloat(student.exam);
+
+      if (formulaType.divisor === 5) {
+        if ([cc, oral, test, exam].some(v => isNaN(v))) return null;
+        return Math.round(((cc + oral + test + exam * 2) / 5) * 100) / 100;
+      } else {
+        if ([cc, test, exam].some(v => isNaN(v))) return null;
+        return Math.round(((cc + test + exam * 2) / 4) * 100) / 100;
+      }
+    }
+
+    // =========================================================================
+    // 3. TOAST NOTIFICATIONS (NO alert/confirm/prompt)
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-slate-950',
+        info: 'bg-slate-800 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs font-bold flex items-center gap-2 transition-all`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 4. DEMO DATA GENERATOR (3 TERMS, 4 REALISTIC ALGERIAN CLASSES)
+    // =========================================================================
+    function loadDemoData(silent = false) {
+      const demoClassesTemplate = [
+        {
+          id: '3112003',
+          name: 'أولى ثانوي جذع مشترك علوم وتكنولوجيا 3',
+          subject: 'اللغة الإنجليزية',
+          subjectCode: '08',
+          schoolCode: '09223002',
+          students: [
+            ['1001009220010100', 'بن علي', 'ياسين', '2011-03-14', 'M'],
+            ['1101109220020200', 'بوزيد', 'سيرين', '2011-07-22', 'F'],
+            ['1001109220030300', 'منصوري', 'أيوب', '2011-01-19', 'M'],
+            ['1101109220040400', 'حداد', 'مريم', '2011-11-05', 'F'],
+            ['1001009220050500', 'قاسمي', 'أمين', '2010-09-12', 'M'],
+            ['1101109220060600', 'شريف', 'رميساء', '2011-05-28', 'F'],
+            ['1001109220070700', 'زروقي', 'إسلام', '2011-08-03', 'M'],
+            ['1101109220080800', 'بلقاسم', 'نهال', '2011-04-17', 'F']
+          ]
+        },
+        {
+          id: '3221002',
+          name: 'ثانية ثانوي آداب وفلسفة 2',
+          subject: 'اللغة الإنجليزية',
+          subjectCode: '06',
+          schoolCode: '09223002',
+          students: [
+            ['1100909220110100', 'رحماني', 'كوثر', '2010-02-11', 'F'],
+            ['1000909220120200', 'سليماني', 'محمد', '2009-12-08', 'M'],
+            ['1101009220130300', 'براهيمي', 'آية', '2010-06-25', 'F'],
+            ['1000909220140400', 'عمراني', 'حسام', '2009-10-03', 'M'],
+            ['1101009220150500', 'مرابط', 'ملاك', '2010-08-19', 'F'],
+            ['1000909220160600', 'تومي', 'أسامة', '2009-05-14', 'M']
+          ]
+        },
+        {
+          id: '3223002',
+          name: 'ثانية ثانوي علوم تجريبية 2',
+          subject: 'اللغة الإنجليزية',
+          subjectCode: '08',
+          schoolCode: '09223002',
+          students: [
+            ['1101009220210100', 'سعيدي', 'نور الهدى', '2010-09-30', 'F'],
+            ['1001009220220200', 'خليفي', 'عبد الحق', '2010-04-14', 'M'],
+            ['1101009220230300', 'دحماني', 'أماني', '2010-07-09', 'F'],
+            ['1001009220240400', 'مهدي', 'ريان', '2010-11-21', 'M'],
+            ['1101009220250500', 'لعربي', 'هديل', '2010-01-27', 'F'],
+            ['1000909220260600', 'بركات', 'أنس', '2009-08-15', 'M']
+          ]
+        },
+        {
+          id: '3323001',
+          name: 'ثالثة ثانوي علوم تجريبية 1',
+          subject: 'اللغة الإنجليزية',
+          subjectCode: '08',
+          schoolCode: '09223002',
+          students: [
+            ['1100809220310100', 'بن يوسف', 'إيناس', '2009-03-04', 'F'],
+            ['1000809220320200', 'كريمي', 'وائل', '2009-06-18', 'M'],
+            ['1100809220330300', 'طاهري', 'لينا', '2009-10-22', 'F'],
+            ['1000809220340400', 'نوري', 'أكرم', '2009-01-11', 'M']
+          ]
+        }
+      ];
+
+      // Deterministic realistic scores per term
+      const termOffsets = { T1: 0, T2: 0.75, T3: 1.25 };
+      const baseProfiles = [
+        [17, 17.5, 16.5, 17],
+        [15.5, 16, 15, 15.5],
+        [12, 13, 11.5, 11],
+        [18, 18.5, 17.5, 18],
+        [10.5, 11, 9.5, 8.5],
+        [14, 15, 13.5, 14.5],
+        [9, 10, 8.5, 8],
+        [16.5, 17, 16, 16.5]
+      ];
+
+      ['T1', 'T2', 'T3'].forEach((termKey, tIdx) => {
+        const termCode = `2026${tIdx + 1}`;
+        appState.terms[termKey] = {
+          originalFileName: `عيسات عبد المالك-${termKey === 'T1' ? 'الفصل الأول' : termKey === 'T2' ? 'الفصل الثاني' : 'الفصل الثالث'}.xlsx`,
+          classes: demoClassesTemplate.map(tpl => {
+            const { level, stream } = detectLevelAndStream(tpl.name);
+            const subjKey = normalizeSubjectKey(tpl.subject);
+            const coef = lookupCoefficient(level, stream, subjKey);
+            const formula = getFormulaType(subjKey);
+            return {
+              id: tpl.id,
+              sheetName: tpl.id,
+              name: tpl.name,
+              level,
+              stream,
+              subject: tpl.subject,
+              subjectKey: subjKey,
+              coef,
+              formula,
+              metaRow6: [Number(tpl.id), Number(termCode), tpl.subjectCode, tpl.schoolCode],
+              headerTitle: `وثيقة حجز النقاط الخاصة بـ:${termKey === 'T1' ? 'الفصل الأول' : termKey === 'T2' ? 'الفصل الثاني' : 'الفصل الثالث'} السنة الدراسية : 2026-2027 الفوج التربوي : ${tpl.name} مادة : ${tpl.subject}`,
+              students: tpl.students.map((st, idx) => {
+                const prof = baseProfiles[idx % baseProfiles.length];
+                const delta = termOffsets[termKey];
+                const clamp = v => Math.min(20, Math.max(2, Math.round((v + delta) * 4) / 4));
+                return {
+                  matricule: st[0],
+                  lastName: st[1],
+                  firstName: st[2],
+                  birthDate: st[3],
+                  gender: st[4],
+                  cc: clamp(prof[0]),
+                  oral: clamp(prof[1]),
+                  test: clamp(prof[2]),
+                  exam: clamp(prof[3]),
+                  absent: false,
+                  obs: '',
+                  cons: ''
+                };
+              })
+            };
+          })
+        };
+      });
+
+      appState.activeClassId = appState.terms[appState.activeTerm].classes[0].id;
+      saveState();
+      renderAll();
+      if (!silent) showToast('تم تحميل بيانات تجريبية متكاملة للفصول الثلاثة بنجاح!', 'success');
+    }
+
+    // =========================================================================
+    // 5. EXCEL (.XLSX) PARSER & DIGITIZATION-COMPATIBLE EXPORTER
+    // =========================================================================
+    function parseExcelFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+
+          // Extract teacher name from filename (e.g. "عيسات عبد المالك-الفصل الأول.xlsx")
+          const cleanName = file.name.replace(/\.(xlsx|xls)$/i, '');
+          const namePart = cleanName.split('-')[0]?.trim();
+          if (namePart && namePart.length > 2) {
+            appState.meta.teacher = namePart;
+          }
+
+          // Detect term from filename if present
+          if (cleanName.includes('الثاني')) appState.activeTerm = 'T2';
+          else if (cleanName.includes('الثالث')) appState.activeTerm = 'T3';
+          else if (cleanName.includes('الأول') || cleanName.includes('الاول')) appState.activeTerm = 'T1';
+
+          const parsedClasses = [];
+
+          wb.SheetNames.forEach(sheetName => {
+            if (sheetName.toLowerCase() === 'worksheet') return;
+            const ws = wb.Sheets[sheetName];
+            const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+            if (rows.length < 9) return;
+
+            const wilaya = String(rows[2]?.[0] || '').trim();
+            const school = String(rows[3]?.[0] || '').trim();
+            const titleLine = String(rows[4]?.[0] || '').trim();
+
+            if (wilaya) appState.meta.wilaya = wilaya;
+            if (school) appState.meta.school = school;
+
+            // Parse year, class name, subject from row 5
+            const yearMatch = titleLine.match(/(\d{4}\s*-\s*\d{4})/);
+            if (yearMatch) appState.meta.year = yearMatch[1].replace(/\s+/g, '');
+
+            let className = sheetName;
+            const grpMatch = titleLine.match(/الفوج التربوي\s*:\s*(.+?)\s*مادة\s*:/);
+            if (grpMatch) className = grpMatch[1].replace(/\s+/g, ' ').trim();
+
+            let subjectName = appState.meta.subject || 'اللغة الإنجليزية';
+            const subjMatch = titleLine.match(/مادة\s*:\s*(.+)$/);
+            if (subjMatch) {
+              subjectName = subjMatch[1].trim();
+              appState.meta.subject = subjectName;
+            }
+
+            const { level, stream } = detectLevelAndStream(className);
+            const subjectKey = normalizeSubjectKey(subjectName);
+            const coef = lookupCoefficient(level, stream, subjectKey);
+            const formula = getFormulaType(subjectKey);
+            const metaRow6 = [rows[5]?.[0] ?? sheetName, rows[5]?.[1] ?? '', rows[5]?.[2] ?? '', rows[5]?.[3] ?? ''];
+
+            const students = [];
+            for (let r = 8; r < rows.length; r++) {
+              const row = rows[r];
+              const matricule = String(row[0] ?? '').trim();
+              const lastName = String(row[1] ?? '').trim();
+              const firstName = String(row[2] ?? '').trim();
+              if (!matricule && !lastName && !firstName) continue;
+
+              const parseNum = (v) => {
+                if (v === '' || v === null || v === undefined) return '';
+                const n = parseFloat(String(v).replace(',', '.'));
+                return isNaN(n) ? '' : n;
+              };
+
+              students.push({
+                matricule,
+                lastName,
+                firstName,
+                birthDate: String(row[3] ?? '').trim(),
+                gender: detectGenderFromMatricule(matricule, firstName),
+                cc: parseNum(row[4]),
+                oral: parseNum(row[5]),
+                test: parseNum(row[6]),
+                exam: parseNum(row[7]),
+                absent: false,
+                obs: String(row[8] ?? '').trim(),
+                cons: String(row[9] ?? '').trim()
+              });
+            }
+
+            if (students.length > 0) {
+              parsedClasses.push({
+                id: sheetName,
+                sheetName,
+                name: className,
+                level,
+                stream,
+                subject: subjectName,
+                subjectKey,
+                coef,
+                formula,
+                metaRow6,
+                headerTitle: titleLine,
+                students
+              });
+            }
+          });
+
+          if (!parsedClasses.length) {
+            showToast('لم يتم العثور على قوائم تلاميذ صالحة داخل الملف.', 'error');
+            return;
+          }
+
+          appState.terms[appState.activeTerm] = {
+            classes: parsedClasses,
+            originalFileName: file.name
+          };
+          appState.activeClassId = parsedClasses[0].id;
+          saveState();
+          renderAll();
+          document.getElementById('upload-status-text').textContent = `تم استيراد: ${file.name} (${parsedClasses.length} أفواج)`;
+          showToast(`تم استخراج ${parsedClasses.length} أفواج و${parsedClasses.reduce((a, c) => a + c.students.length, 0)} تلميذاً بنجاح!`, 'success');
+        } catch (err) {
+          showToast('حدث خطأ أثناء قراءة ملف الإكسل. تأكد أنه بصيغة .xlsx صالحة.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportToExcel() {
+      const termObj = getCurrentTermObj();
+      if (!termObj.classes.length) {
+        showToast('لا توجد بيانات لتصديرها في هذا الفصل.', 'warning');
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      termObj.classes.forEach(cls => {
+        const aoa = [
+          ['الجمهورية الجزائرية الديمقراطية الشعبية', '', '', '', '', '', '', '', '', ''],
+          ['وزارة التربية الوطنية', '', '', '', '', '', '', '', '', ''],
+          [appState.meta.wilaya || 'مديرية التربية', '', '', '', '', '', '', '', '', ''],
+          [appState.meta.school || 'الثانوية', '', '', '', '', '', '', '', '', ''],
+          [cls.headerTitle || `وثيقة حجز النقاط الفوج التربوي : ${cls.name} مادة : ${cls.subject}`, '', '', '', '', '', '', '', '', ''],
+          [cls.metaRow6?.[0] ?? cls.sheetName, cls.metaRow6?.[1] ?? '', cls.metaRow6?.[2] ?? '', cls.metaRow6?.[3] ?? '', '', '', '', '', '', ''],
+          ['matricule', 'nom', 'prenom', 'date_n', '01', '02', '03', '09', 'obs', 'cons'],
+          ['رقم التعريف', 'اللقب', 'الاسم', 'تاريخ الميلاد', 'التقييم المستمر /20', 'أعمال تطبيقية أو تعبير شفوي /20', 'معدل الفروض /20', 'الاختبار /20', 'التقديرات', 'الارشادات']
+        ];
+
+        cls.students.forEach(st => {
+          aoa.push([
+            st.matricule,
+            st.lastName,
+            st.firstName,
+            st.birthDate,
+            st.absent ? '' : (st.cc === '' ? '' : Number(st.cc)),
+            st.absent ? '' : (st.oral === '' ? '' : Number(st.oral)),
+            st.absent ? '' : (st.test === '' ? '' : Number(st.test)),
+            st.absent ? '' : (st.exam === '' ? '' : Number(st.exam)),
+            st.obs || '',
+            st.cons || ''
+          ]);
+        });
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!merges'] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
+          { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } },
+          { s: { r: 2, c: 0 }, e: { r: 2, c: 9 } },
+          { s: { r: 3, c: 0 }, e: { r: 3, c: 9 } },
+          { s: { r: 4, c: 0 }, e: { r: 4, c: 9 } }
+        ];
+        ws['!cols'] = [
+          { wch: 18 }, { wch: 15 }, { wch: 15 }, { wch: 12 },
+          { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 12 },
+          { wch: 24 }, { wch: 30 }
+        ];
+        XLSX.utils.book_append_sheet(wb, ws, String(cls.sheetName || cls.id).slice(0, 31));
+      });
+
+      const termLabel = appState.activeTerm === 'T1' ? 'الفصل_الأول' : appState.activeTerm === 'T2' ? 'الفصل_الثاني' : 'الفصل_الثالث';
+      const outName = termObj.originalFileName || `${appState.meta.teacher || 'نقاط'}-${termLabel}.xlsx`;
+      XLSX.writeFile(wb, outName);
+      showToast(`تم تصدير الملف المطابق للرقمنة: ${outName}`, 'success');
+    }
+
+    // =========================================================================
+    // 6. PEDAGOGICAL REMARKS ENGINE (AR / FR / EN — PRESET + SMART FREE AI)
+    // =========================================================================
+    const PRESET_BANK = {
+      ar: {
+        excellent: [
+          { obs: 'امتياز مستحق وتألق لافت', cons: 'هنيئاً لك ولأسرتك الكريمة؛ حافظ على هذا الشغف والتفوق المستمر.' },
+          { obs: 'أداء رائع ومثابرة مشرفة', cons: 'ثمرة اجتهاد وانضباط رائع؛ نبارك للولي هذا المستوى المشرف.' },
+          { obs: 'تفوق باهر ووعي دراسي متميز', cons: 'تلميذ قدوة لزملائه؛ واصل بنفس الهمة نحو قمة التميز.' },
+          { obs: 'نتائج ممتازة تبعث على الفخر', cons: 'بوركت الجهود المبذولة في القسم والبيت؛ إلى مزيد من النجاحات.' }
+        ],
+        veryGood: [
+          { obs: 'نتائج جيدة جداً وجهد ملموس', cons: 'أداء مشرف جداً، وقليل من التركيز الإضافي يوصلك إلى الامتياز بإذن الله.' },
+          { obs: 'مستوى راقٍ ومشاركة فعالة', cons: 'نثمن متابعة الولي وحرص التلميذ؛ أنت على بعد خطوة من الصدارة.' },
+          { obs: 'عمل متقن وتطور إيجابي', cons: 'بداية موفقة جداً؛ استمر في المراجعة المنتظمة لترسيخ هذا التألق.' }
+        ],
+        good: [
+          { obs: 'مستوى جيد وقابل للتطوير', cons: 'نتائج طيبة، لكن قدراتك الحقيقية تفوق هذا بكثير؛ ننتظر منك الأفضل.' },
+          { obs: 'مجهود محمود ونتائج مقبولة جداً', cons: 'أحسنت، ومع مزيد من التنظيم والمتابعة الأسرية سترتقي إلى مراتب التميز.' },
+          { obs: 'أداء متوازن ومبشر بالخير', cons: 'لديك إمكانات واعدة؛ ضاعف التدريب على المواضيع لرفع المعدل.' }
+        ],
+        average: [
+          { obs: 'نتائج متوسطة تحتاج لعزيمة أكبر', cons: 'لقد نجحت ولكننا نطمح لأكثر؛ نرجو من الولي مرافقة التلميذ لتنظيم وقت المراجعة.' },
+          { obs: 'بداية متذبذبة وقدرات غير مستغلة', cons: 'نعاتبك بلطف لأنك قادر على الأفضل؛ استدرك النقائص مبكراً وستبهرنا.' },
+          { obs: 'معدل مقبول مع إمكانية تحسن كبير', cons: 'اجتهاد متواضع لا يعكس ذكاءك؛ تدارك الأمر بالمثابرة اليومية وسنكون سنداً لك.' }
+        ],
+        weak: [
+          { obs: 'تراجع ملحوظ يستدعي الانتباه', cons: 'أنت قريب جداً من النجاح، نعاتبك بحب ونثق بقدرتك على النهوض بتعاون الأسرة.' },
+          { obs: 'نتائج دون المأمول وتحتاج لوقفة جادة', cons: 'نرجو من الولي الكريم المتابعة اللصيقة؛ الباب مفتوح للاستدراك والانطلاقة القوية.' },
+          { obs: 'تعثر مؤقت يمكن تجاوزه بالإرادة', cons: 'لا تيأس أبداً، خصص وقتاً يومياً للمادة وساند نفسك بالمثابرة لتتجاوز العشرة.' }
+        ],
+        critical: [
+          { obs: 'نتائج ضعيفة تتطلب خطة إنقاذ عاجلة', cons: 'ننبه الولي الكريم بضرورة التدخل الإيجابي السريع؛ ثقتنا في قدرة ابننا على التغيير كبيرة.' },
+          { obs: 'تراخٍ واضح ومستوى يحتاج لدعم فوري', cons: 'الوقت لم يفت بعد؛ بالتزام جاد ومتابعة أسرية منتظمة ستتحول هذه العثرة إلى نجاح.' }
+        ]
+      },
+      fr: {
+        excellent: [
+          { obs: 'Excellence remarquable et travail exemplaire', cons: 'Félicitations à l’élève et aux parents ; poursuivez sur cette belle lancée.' },
+          { obs: 'Résultats brillants et sérieux constant', cons: 'Un parcours qui honore la famille et la classe ; continuez à viser haut.' },
+          { obs: 'Très belle maîtrise et rigueur', cons: 'Bravo pour cet engagement admirable ; gardez cette curiosité intacte.' }
+        ],
+        veryGood: [
+          { obs: 'Très bon trimestre et efforts soutenus', cons: 'Résultats très encourageants ; un dernier effort vous mènera vers l’excellence.' },
+          { obs: 'Travail sérieux et progression visible', cons: 'Merci aux parents pour leur suivi ; vous avez tout pour atteindre le sommet.' }
+        ],
+        good: [
+          { obs: 'Bon niveau avec un beau potentiel', cons: 'C’est positif, mais vous pouvez faire encore mieux avec plus de régularité.' },
+          { obs: 'Résultats satisfaisants et prometteurs', cons: 'Bravo, continuez à vous exercer régulièrement pour consolider vos acquis.' }
+        ],
+        average: [
+          { obs: 'Résultats moyens, potentiel sous-exploité', cons: 'Un petit reproche bienveillant : vous valez mieux que cela. Un suivi familial aidera.' },
+          { obs: 'Ensemble juste convenable', cons: 'Vous avez les capacités de progresser ; organisez vos révisions dès maintenant.' }
+        ],
+        weak: [
+          { obs: 'Résultats fragiles, réveil nécessaire', cons: 'Vous êtes tout près de la moyenne ; avec l’appui des parents, le rebond est certain.' },
+          { obs: 'Difficultés passagères à surmonter', cons: 'Ne vous découragez pas : un travail quotidien régulier inversera vite la tendance.' }
+        ],
+        critical: [
+          { obs: 'Niveau insuffisant, accompagnement urgent', cons: 'Nous invitons les parents à un suivi rapproché ; nous croyons en sa capacité à réagir.' },
+          { obs: 'Manque d’investissement préoccupant', cons: 'Il n’est pas trop tard pour repartir du bon pied avec sérieux et accompagnement.' }
+        ]
+      },
+      en: {
+        excellent: [
+          { obs: 'Outstanding achievement & exemplary dedication', cons: 'Warm congratulations to both student and parents; keep shining brightly!' },
+          { obs: 'Brilliant performance & consistent mastery', cons: 'A true role model in class; thank you to the family for nurturing this excellence.' },
+          { obs: 'Superb results & impressive effort', cons: 'Well-deserved distinction; maintain this passion and curiosity.' }
+        ],
+        veryGood: [
+          { obs: 'Very good work & steady commitment', cons: 'Impressive progress! Just a bit more focus will take you to top distinction.' },
+          { obs: 'Strong performance & active engagement', cons: 'We appreciate the family’s support; you are one step away from excellence.' }
+        ],
+        good: [
+          { obs: 'Good level with untapped potential', cons: 'Solid results, though we know you can reach even higher with regular practice.' },
+          { obs: 'Encouraging work & positive attitude', cons: 'Well done; keep reviewing steadily to turn good grades into great ones.' }
+        ],
+        average: [
+          { obs: 'Average results; greater focus needed', cons: 'A gentle nudge: your abilities exceed this score. Consistent home study will help.' },
+          { obs: 'Fair effort with room for real growth', cons: 'You passed, yet we expect more from your talent—let’s build stronger habits together.' }
+        ],
+        weak: [
+          { obs: 'Below expectations; timely boost needed', cons: 'You are so close to passing! With family encouragement and daily revision, you will succeed.' },
+          { obs: 'Temporary struggle that can be overcome', cons: 'Don’t lose heart—we believe in you. Let’s partner with parents for a strong comeback.' }
+        ],
+        critical: [
+          { obs: 'Urgent pedagogical attention required', cons: 'We kindly urge parents to step in with structured support; every learner can bounce back.' },
+          { obs: 'Significant gap needing immediate care', cons: 'It is never too late to turn things around through commitment and warm guidance.' }
+        ]
+      }
+    };
+
+    function getTier(avg) {
+      if (avg >= 16) return 'excellent';
+      if (avg >= 14) return 'veryGood';
+      if (avg >= 12) return 'good';
+      if (avg >= 10) return 'average';
+      if (avg >= 8) return 'weak';
+      return 'critical';
+    }
+
+    function generateSmartPedagogicalRemark(student, cls, lang, seedIndex) {
+      const avg = computeAverage(student, cls.formula);
+      if (student.absent || avg === null) {
+        if (lang === 'fr') return { obs: 'Absent / Non évalué', cons: 'Veuillez justifier l’absence et rattraper les leçons manquées.' };
+        if (lang === 'en') return { obs: 'Absent / Not evaluated', cons: 'Please follow up with the school and catch up on missed lessons.' };
+        return { obs: 'غائب / غير مقيم', cons: 'نرجو من الولي التواصل مع المؤسسة واستدراك الدروس الفائتة.' };
+      }
+
+      const cc = parseFloat(student.cc) || 0;
+      const oral = parseFloat(student.oral) || 0;
+      const test = parseFloat(student.test) || 0;
+      const exam = parseFloat(student.exam) || 0;
+      const isF = student.gender === 'F';
+      const tier = getTier(avg);
+
+      // Diagnostic pattern detection (Smart Pedagogical Synthesis)
+      const examDrop = (test - exam) >= 2.5;
+      const examBoost = (exam - test) >= 2.5;
+      const strongOralWeakWritten = cls.formula.hasOral && (oral - exam) >= 3;
+      const strongContinuous = cc >= 15 && exam < 10;
+
+      if (lang === 'ar') {
+        const name = student.firstName || (isF ? 'ابنتنا' : 'ابننا');
+        if (tier === 'excellent') {
+          return {
+            obs: isF ? `تألق متميز ومثابرة مشرفة (${avg}/20)` : `تألق متميز ومثابرة مشرفة (${avg}/20)`,
+            cons: examBoost
+              ? `أبدعت${isF ? 'ِ' : ''} يا ${name} وتفوقت${isF ? 'ِ' : ''} في الاختبار بشكل لافت! نهنئ الأسرة الكريمة على هذا النضج الدراسي.`
+              : `هنيئاً لـ ${name} ولأسرتها${isF ? '' : ''} هذا الامتياز المستحق؛ حافظ${isF ? 'ي' : ''} على هذا التوازن الجميل بين الفهم والانضباط.`.replace('ولأسرتها هذا', isF ? 'ولأسرتها هذا' : 'ولأسرته هذا')
+          };
+        }
+        if (strongOralWeakWritten) {
+          return {
+            obs: `مشاركة شفهية متميزة مع تعثر في الكتابي`,
+            cons: `يا ${name}، حضورك الشفهي رائع وهذا دليل ذكائك، نعاتبك بلطف على نقص التركيز في الاختبار؛ بتدريب كتابي بسيط ومتابعة الولي ستتألق${isF ? 'ين' : ''}.`
+          };
+        }
+        if (examDrop) {
+          return {
+            obs: `تراجع في الاختبار مقارنة بمستوى الفرض`,
+            cons: `لقد أثبتّ${isF ? 'ِ' : ''} قدراتك في الفرض يا ${name}، لكن التوتر أو قلة المراجعة أثّرت في الاختبار؛ نثق بعودتك القوية بدعم الأسرة.`
+          };
+        }
+        if (strongContinuous) {
+          return {
+            obs: `انضباط ممتاز يحتاج لدعم منهجي في الاختبار`,
+            cons: `نثمن أخلاق ${name} ومواظبت${isF ? 'ها' : 'ه'}، ونرجو من الولي تشجيع${isF ? 'ها' : 'ه'} على حل نماذج اختبارات لترجمة هذا الاجتهاد إلى نقاط عالية.`
+          };
+        }
+        const pool = PRESET_BANK.ar[tier];
+        return pool[seedIndex % pool.length];
+      }
+
+      if (lang === 'fr') {
+        if (strongOralWeakWritten) {
+          return {
+            obs: 'Bonne expression orale, écrit à renforcer',
+            cons: `${student.firstName} participe bien à l’oral ; avec un peu plus d’entraînement écrit et le soutien familial, la réussite sera brillante.`
+          };
+        }
+        if (examDrop) {
+          return {
+            obs: 'Baisse à l’examen par rapport au devoir',
+            cons: `Un petit reproche constructif : vous aviez bien démarré ! Reprenez confiance avec des révisions régulières.`
+          };
+        }
+        const pool = PRESET_BANK.fr[tier];
+        return pool[seedIndex % pool.length];
+      }
+
+      // English
+      if (strongOralWeakWritten) {
+        return {
+          obs: 'Strong oral engagement; written skills need practice',
+          cons: `${student.firstName} shines orally! A gentle reminder to practice written tasks at home—with parents’ support, great grades will follow.`
+        };
+      }
+      if (examDrop) {
+        return {
+          obs: 'Noticeable drop in the final exam vs. test',
+          cons: `You proved your ability in the test, ${student.firstName}. Let’s manage exam stress and revise earlier next term—we believe in you!`
+        };
+      }
+      const pool = PRESET_BANK.en[tier];
+      return pool[seedIndex % pool.length];
+    }
+
+    // =========================================================================
+    // 7. RENDERING FUNCTIONS
+    // =========================================================================
+    function renderAll() {
+      // Sync header & metadata inputs
+      document.getElementById('meta-teacher').value = appState.meta.teacher || '';
+      document.getElementById('meta-school').value = appState.meta.school || '';
+      document.getElementById('meta-wilaya').value = appState.meta.wilaya || '';
+      document.getElementById('meta-year').value = appState.meta.year || '';
+      document.getElementById('meta-subject').value = appState.meta.subject || '';
+
+      document.getElementById('header-subtitle').textContent = `${appState.meta.school || 'التعليم الثانوي'} • ${appState.meta.teacher || ''} • ${appState.meta.year || ''}`;
+
+      // Highlight term buttons
+      document.querySelectorAll('.term-btn').forEach(btn => {
+        const isActive = btn.dataset.term === appState.activeTerm;
+        btn.className = `term-btn px-2.5 py-1.5 rounded-md transition ${isActive ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'}`;
+      });
+
+      renderImportClassesGrid();
+      renderGradesTab();
+      renderRemarksTab();
+      renderStatsTab();
+      renderCertificatesTab();
+      renderBrandingPreviews();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderImportClassesGrid() {
+      const classes = getCurrentTermObj().classes;
+      const grid = document.getElementById('classes-grid');
+      document.getElementById('classes-summary-badge').textContent = `${classes.length} أفواج • ${classes.reduce((s, c) => s + c.students.length, 0)} تلميذاً`;
+
+      if (!classes.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-400">لم يتم رفع ملف لهذا الفصل بعد. ارفع ملف الإكسل أو اضغط "تحميل بيانات تجريبية".</div>`;
+        return;
+      }
+
+      grid.innerHTML = classes.map(cls => {
+        const avgs = cls.students.map(st => computeAverage(st, cls.formula)).filter(v => v !== null);
+        const clsAvg = avgs.length ? (avgs.reduce((a, b) => a + b, 0) / avgs.length).toFixed(2) : '--';
+        const passed = avgs.filter(v => v >= 10).length;
+        const passRate = avgs.length ? Math.round((passed / avgs.length) * 100) : 0;
+        return `
+          <div class="rounded-xl border border-slate-200 p-4 hover:border-blue-400 transition bg-slate-50/50 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-blue-100 text-blue-800">${cls.level} • ${cls.stream}</span>
+                <span class="text-[11px] font-bold text-slate-500">المعامل: <strong class="text-slate-800">${cls.coef}</strong></span>
+              </div>
+              <h4 class="font-extrabold text-sm text-slate-800 leading-snug">${cls.name}</h4>
+              <p class="text-[11px] text-slate-500 mt-1">${cls.formula.label}</p>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200/70 text-xs">
+              <span class="text-slate-600 font-bold">${cls.students.length} تلميذ | المعدل: <strong class="text-blue-700">${clsAvg}</strong> (${passRate}%)</span>
+              <button type="button" data-open-class="${cls.id}" class="open-class-btn text-blue-600 hover:text-blue-800 font-extrabold">فتح الحجز ←</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.open-class-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.activeClassId = btn.dataset.openClass;
+          switchTab('grades');
+          renderAll();
+        });
+      });
+    }
+
+    function renderGradesTab() {
+      const classes = getCurrentTermObj().classes;
+      const pills = document.getElementById('grade-class-pills');
+      const tbody = document.getElementById('grades-tbody');
+      const banner = document.getElementById('active-class-banner');
+
+      if (!classes.length) {
+        pills.innerHTML = `<span class="text-xs text-slate-400">لا توجد أفواج محملة لهذا الفصل.</span>`;
+        banner.innerHTML = `<span>يرجى استيراد ملف الإكسل أو تحميل البيانات التجريبية من التبويب الأول.</span>`;
+        tbody.innerHTML = '';
+        return;
+      }
+
+      const activeClass = getActiveClass();
+      pills.innerHTML = classes.map(cls => {
+        const active = cls.id === activeClass.id;
+        return `<button type="button" data-cid="${cls.id}" class="cls-pill px-3 py-1.5 rounded-xl text-xs font-bold transition ${active ? 'bg-blue-600 text-white shadow' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">${cls.name}</button>`;
+      }).join('');
+
+      pills.querySelectorAll('.cls-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.activeClassId = btn.dataset.cid;
+          renderGradesTab();
+          renderRemarksTab();
+        });
+      });
+
+      const thOral = document.getElementById('th-oral');
+      thOral.style.display = activeClass.formula.hasOral ? '' : 'none';
+
+      banner.innerHTML = `
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="font-extrabold text-slate-800">${activeClass.name}</span>
+          <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">المادة: ${activeClass.subject}</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">المعامل: ${activeClass.coef}</span>
+          <span class="text-slate-600">${activeClass.formula.label}</span>
+        </div>
+        <span class="font-bold text-slate-500">التلميذات: ${activeClass.students.filter(s => s.gender === 'F').length} | التلاميذ: ${activeClass.students.filter(s => s.gender === 'M').length}</span>
+      `;
+
+      const query = (document.getElementById('student-search').value || '').trim().toLowerCase();
+      const filtered = activeClass.students
+        .map((st, idx) => ({ st, idx }))
+        .filter(({ st }) => !query || `${st.lastName} ${st.firstName} ${st.matricule}`.toLowerCase().includes(query));
+
+      tbody.innerHTML = filtered.map(({ st, idx }) => {
+        const avg = computeAverage(st, activeClass.formula);
+        let avgBadge = '<span class="text-slate-400">--</span>';
+        if (st.absent) avgBadge = '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold">غائب</span>';
+        else if (avg !== null) {
+          const color = avg >= 15 ? 'bg-emerald-100 text-emerald-800' : avg >= 10 ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800';
+          avgBadge = `<span class="px-2.5 py-1 rounded-full font-extrabold ${color}">${avg.toFixed(2)}</span>`;
+        }
+
+        const genderBtn = st.gender === 'F'
+          ? `<button type="button" data-gidx="${idx}" class="gender-toggle px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold hover:bg-rose-200">أنثى</button>`
+          : `<button type="button" data-gidx="${idx}" class="gender-toggle px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-bold hover:bg-blue-200">ذكر</button>`;
+
+        return `
+          <tr class="hover:bg-slate-50/80 ${st.absent ? 'opacity-60 bg-slate-50' : ''}">
+            <td class="py-2 px-3 text-center font-bold text-slate-400">${idx + 1}</td>
+            <td class="py-2 px-3">
+              <div class="font-extrabold text-slate-800">${st.lastName} ${st.firstName}</div>
+              <div class="text-[10px] text-slate-400 font-mono">${st.matricule}</div>
+            </td>
+            <td class="py-2 px-2 text-center">${genderBtn}</td>
+            <td class="py-2 px-2 text-center">
+              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="cc" value="${st.cc}" ${st.absent ? 'disabled' : ''} class="grade-input" />
+            </td>
+            ${activeClass.formula.hasOral ? `
+            <td class="py-2 px-2 text-center">
+              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="oral" value="${st.oral}" ${st.absent ? 'disabled' : ''} class="grade-input" />
+            </td>` : ''}
+            <td class="py-2 px-2 text-center">
+              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="test" value="${st.test}" ${st.absent ? 'disabled' : ''} class="grade-input" />
+            </td>
+            <td class="py-2 px-2 text-center">
+              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="exam" value="${st.exam}" ${st.absent ? 'disabled' : ''} class="grade-input" />
+            </td>
+            <td class="py-2 px-2 text-center bg-blue-50/40" id="avg-cell-${idx}">${avgBadge}</td>
+            <td class="py-2 px-2 text-center">
+              <input type="checkbox" data-absidx="${idx}" class="absent-toggle rounded text-rose-600 w-4 h-4 cursor-pointer" ${st.absent ? 'checked' : ''} />
+            </td>
+            <td class="py-2 px-2">
+              <input type="text" data-idx="${idx}" data-field="obs" value="${escapeHtml(st.obs)}" class="remark-inline w-full px-2 py-1 rounded-lg border border-slate-200 text-xs focus:border-blue-500 focus:outline-none" placeholder="تقدير..." />
+            </td>
+            <td class="py-2 px-2">
+              <input type="text" data-idx="${idx}" data-field="cons" value="${escapeHtml(st.cons)}" class="remark-inline w-full px-2 py-1 rounded-lg border border-slate-200 text-xs focus:border-blue-500 focus:outline-none" placeholder="إرشاد..." />
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Attach listeners
+      tbody.querySelectorAll('.grade-input').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const i = parseInt(e.target.dataset.idx, 10);
+          const f = e.target.dataset.field;
+          const raw = e.target.value;
+          const num = parseFloat(raw);
+          if (raw !== '' && (isNaN(num) || num < 0 || num > 20)) {
+            e.target.classList.add('invalid');
+            return;
+          }
+          e.target.classList.remove('invalid');
+          activeClass.students[i][f] = raw === '' ? '' : num;
+          saveState();
+          updateSingleAvgCell(activeClass, i);
+        });
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const nextIdx = parseInt(e.target.dataset.idx, 10) + 1;
+            const nextInp = tbody.querySelector(`.grade-input[data-idx="${nextIdx}"][data-field="${e.target.dataset.field}"]`);
+            if (nextInp) { nextInp.focus(); nextInp.select(); }
+          }
+        });
+      });
+
+      tbody.querySelectorAll('.remark-inline').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const i = parseInt(e.target.dataset.idx, 10);
+          activeClass.students[i][e.target.dataset.field] = e.target.value;
+          saveState();
+        });
+      });
+
+      tbody.querySelectorAll('.gender-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.dataset.gidx, 10);
+          activeClass.students[i].gender = activeClass.students[i].gender === 'F' ? 'M' : 'F';
+          saveState();
+          renderGradesTab();
+        });
+      });
+
+      tbody.querySelectorAll('.absent-toggle').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const i = parseInt(chk.dataset.absidx, 10);
+          activeClass.students[i].absent = chk.checked;
+          saveState();
+          renderGradesTab();
+        });
+      });
+    }
+
+    function updateSingleAvgCell(cls, idx) {
+      const cell = document.getElementById(`avg-cell-${idx}`);
+      if (!cell) return;
+      const st = cls.students[idx];
+      const avg = computeAverage(st, cls.formula);
+      if (avg === null) {
+        cell.innerHTML = '<span class="text-slate-400">--</span>';
+      } else {
+        const color = avg >= 15 ? 'bg-emerald-100 text-emerald-800' : avg >= 10 ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800';
+        cell.innerHTML = `<span class="px-2.5 py-1 rounded-full font-extrabold ${color}">${avg.toFixed(2)}</span>`;
+      }
+    }
+
+    // =========================================================================
+    // 8. REMARKS TAB RENDERING & ACTIONS
+    // =========================================================================
+    function renderRemarksTab() {
+      const classes = getCurrentTermObj().classes;
+      const pills = document.getElementById('remarks-class-pills');
+      const tbody = document.getElementById('remarks-tbody');
+
+      const langNames = { ar: 'العربية', fr: 'الفرنسية (Français)', en: 'الإنجليزية (English)' };
+      document.getElementById('remarks-lang-indicator').textContent = `اللغة النشطة: ${langNames[appState.remarksLang]}`;
+
+      document.querySelectorAll('.rlang-btn').forEach(btn => {
+        const active = btn.dataset.rlang === appState.remarksLang;
+        btn.className = `rlang-btn px-3 py-1.5 rounded-lg transition ${active ? 'bg-blue-600 text-white' : 'text-slate-600 hover:text-slate-900'}`;
+      });
+
+      if (!classes.length) {
+        pills.innerHTML = '';
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">لا توجد بيانات في هذا الفصل.</td></tr>`;
+        return;
+      }
+
+      const activeClass = getActiveClass();
+      pills.innerHTML = classes.map(cls => {
+        const active = cls.id === activeClass.id;
+        return `<button type="button" data-rcid="${cls.id}" class="rcls-pill px-3 py-1 rounded-lg text-xs font-bold transition ${active ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">${cls.name}</button>`;
+      }).join('');
+
+      pills.querySelectorAll('.rcls-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.activeClassId = btn.dataset.rcid;
+          renderRemarksTab();
+          renderGradesTab();
+        });
+      });
+
+      const dirAttr = appState.remarksLang === 'ar' ? 'rtl' : 'ltr';
+      tbody.innerHTML = activeClass.students.map((st, idx) => {
+        const avg = computeAverage(st, activeClass.formula);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 text-center text-slate-400 font-bold">${idx + 1}</td>
+            <td class="py-2.5 px-3 font-extrabold text-slate-800">${st.lastName} ${st.firstName}</td>
+            <td class="py-2.5 px-2 text-center font-extrabold ${avg !== null && avg >= 10 ? 'text-emerald-700' : 'text-rose-700'}">${avg !== null ? avg.toFixed(2) : '--'}</td>
+            <td class="py-2.5 px-2">
+              <input type="text" dir="${dirAttr}" data-ridx="${idx}" data-rfield="obs" value="${escapeHtml(st.obs)}" class="rem-edit w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-500 focus:outline-none" />
+            </td>
+            <td class="py-2.5 px-2">
+              <input type="text" dir="${dirAttr}" data-ridx="${idx}" data-rfield="cons" value="${escapeHtml(st.cons)}" class="rem-edit w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-500 focus:outline-none" />
+            </td>
+            <td class="py-2.5 px-2 text-center">
+              <button type="button" data-regen="${idx}" class="regen-one-btn p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition" title="توليد ملاحظة جديدة لهذا التلميذ">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.rem-edit').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const i = parseInt(e.target.dataset.ridx, 10);
+          activeClass.students[i][e.target.dataset.rfield] = e.target.value;
+          saveState();
+        });
+      });
+
+      tbody.querySelectorAll('.regen-one-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.dataset.regen, 10);
+          const res = generateSmartPedagogicalRemark(activeClass.students[i], activeClass, appState.remarksLang, i + Math.floor(Math.random() * 10));
+          activeClass.students[i].obs = res.obs;
+          activeClass.students[i].cons = res.cons;
+          saveState();
+          renderRemarksTab();
+          renderGradesTab();
+        });
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 9. STATISTICS, CHARTS, TERM COMPARISON & REMEDIAL (1AS/2AS ONLY)
+    // =========================================================================
+    let chartDist = null;
+    let chartGender = null;
+    let chartTerms = null;
+
+    let radarFilter = 'all';
+
+    function bucketIndex9(a) {
+      if (a < 7) return 0;
+      if (a < 8) return 1;
+      if (a < 9) return 2;
+      if (a < 10) return 3;
+      if (a < 12) return 4;
+      if (a < 14) return 5;
+      if (a < 16) return 6;
+      if (a < 18) return 7;
+      return 8;
+    }
+
+    function computeClassStats(cls) {
+      const avgs = [];
+      const maleAvgs = [];
+      const femaleAvgs = [];
+      const buckets = [0, 0, 0, 0, 0, 0, 0, 0, 0]; // <7, 7-8, 8-9, 9-10, 10-12, 12-14, 14-16, 16-18, 18+
+
+      cls.students.forEach(st => {
+        const a = computeAverage(st, cls.formula);
+        if (a === null) return;
+        avgs.push(a);
+        if (st.gender === 'F') femaleAvgs.push(a); else maleAvgs.push(a);
+        buckets[bucketIndex9(a)]++;
+      });
+
+      const mean = arr => arr.length ? arr.reduce((x, y) => x + y, 0) / arr.length : 0;
+      const passed = avgs.filter(v => v >= 10).length;
+      return {
+        total: cls.students.length,
+        evaluated: avgs.length,
+        mean: mean(avgs),
+        passRate: avgs.length ? (passed / avgs.length) * 100 : 0,
+        max: avgs.length ? Math.max(...avgs) : 0,
+        min: avgs.length ? Math.min(...avgs) : 0,
+        maleMean: mean(maleAvgs),
+        femaleMean: mean(femaleAvgs),
+        malePassRate: maleAvgs.length ? (maleAvgs.filter(v => v >= 10).length / maleAvgs.length) * 100 : 0,
+        femalePassRate: femaleAvgs.length ? (femaleAvgs.filter(v => v >= 10).length / femaleAvgs.length) * 100 : 0,
+        buckets
+      };
+    }
+
+    function detectPedagogicalAnomalies(selectedClasses) {
+      const alerts = [];
+      const prevTermKey = appState.activeTerm === 'T3' ? 'T2' : appState.activeTerm === 'T2' ? 'T1' : null;
+
+      selectedClasses.forEach(cls => {
+        const prevCls = prevTermKey ? appState.terms[prevTermKey]?.classes?.find(c => c.id === cls.id) : null;
+
+        cls.students.forEach(st => {
+          const avg = computeAverage(st, cls.formula);
+          if (avg === null) return;
+          const cc = parseFloat(st.cc);
+          const test = parseFloat(st.test);
+          const exam = parseFloat(st.exam);
+          const oral = parseFloat(st.oral);
+          const fullName = `${st.lastName} ${st.firstName}`;
+
+          // 1. Sudden Exam Drop vs Test
+          if (!isNaN(test) && !isNaN(exam) && (test - exam) >= 3.5) {
+            alerts.push({
+              type: 'negative',
+              badge: 'انهيار مفاجئ في الاختبار',
+              student: fullName,
+              clsName: cls.name,
+              metric: `الفرض ${test.toFixed(2)} ← الاختبار ${exam.toFixed(2)} (${(exam - test).toFixed(2)})`,
+              action: 'يستدعي جلسة حوار تربوي لفحص أسباب التوتر أو صعوبة التمارين ومعالجة المنهجية.'
+            });
+          }
+
+          // 2. Assessment Gap (High Continuous vs Low Exam)
+          if (!isNaN(cc) && !isNaN(exam) && cc >= 15 && exam < 10) {
+            alerts.push({
+              type: 'negative',
+              badge: 'فجوة تقويمية غير مألوفة',
+              student: fullName,
+              clsName: cls.name,
+              metric: `المستمر ${cc.toFixed(2)} مقابل الاختبار ${exam.toFixed(2)}`,
+              action: 'مراجعة تقويمية: التلميذ منضبط في القسم لكنه يتعثر في الأداء الكتابي المستقل.'
+            });
+          }
+
+          // 3. Critical Danger Zone (< 7)
+          if (avg < 7) {
+            alerts.push({
+              type: 'negative',
+              badge: 'منطقة الخطر الحرج (< 7)',
+              student: fullName,
+              clsName: cls.name,
+              metric: `المعدل ${avg.toFixed(2)} / 20`,
+              action: 'يتطلب خطة معالجة بيداغوجية عاجلة واستدعاء الولي لوضع برنامج مرافقة.'
+            });
+          }
+
+          // 4. Strong Oral vs Weak Written
+          if (cls.formula.hasOral && !isNaN(oral) && !isNaN(exam) && (oral - exam) >= 4) {
+            alerts.push({
+              type: 'negative',
+              badge: 'تفاوت حاد بين الشفوي والكتابي',
+              student: fullName,
+              clsName: cls.name,
+              metric: `الشفوي ${oral.toFixed(2)} مقابل الاختبار ${exam.toFixed(2)}`,
+              action: 'توجيه التلميذ لتدريبات كتابية موجهة لاستثمار كفاءته الشفهية العالية.'
+            });
+          }
+
+          // 5. Positive: Sudden Exam Leap
+          if (!isNaN(test) && !isNaN(exam) && (exam - test) >= 3.5) {
+            alerts.push({
+              type: 'positive',
+              badge: 'قفزة نوعية في الاختبار',
+              student: fullName,
+              clsName: cls.name,
+              metric: `الفرض ${test.toFixed(2)} ← الاختبار ${exam.toFixed(2)} (+${(exam - test).toFixed(2)})`,
+              action: 'يستحق ثناءً خاصاً أمام زملائه لتثبيت هذه الانطلاقة الرائعة.'
+            });
+          }
+
+          // 6. Positive: Exceptional Peak Consistency (>= 17)
+          if (avg >= 17) {
+            alerts.push({
+              type: 'positive',
+              badge: 'تألق استثنائي في القمة',
+              student: fullName,
+              clsName: cls.name,
+              metric: `المعدل ${avg.toFixed(2)} / 20`,
+              action: 'تكريم خاص بشهادة تهنئة وإشراكه في أنشطة التميز وتوجيه زملائه.'
+            });
+          }
+
+          // 7. Cross-Term Sharp Shift (T1->T2 or T2->T3)
+          if (prevCls) {
+            const prevSt = prevCls.students.find(s => s.matricule === st.matricule);
+            const prevAvg = prevSt ? computeAverage(prevSt, prevCls.formula) : null;
+            if (prevAvg !== null) {
+              const diff = avg - prevAvg;
+              if (diff <= -2.5) {
+                alerts.push({
+                  type: 'negative',
+                  badge: 'تراجع فصلي مفاجئ',
+                  student: fullName,
+                  clsName: cls.name,
+                  metric: `${prevTermKey}: ${prevAvg.toFixed(2)} ← ${appState.activeTerm}: ${avg.toFixed(2)} (${diff.toFixed(2)})`,
+                  action: 'إنذار تربوي مبكر: تراجع غير معتاد يستدعي التواصل مع الأسرة لمعرفة الأسباب.'
+                });
+              } else if (prevAvg < 10 && avg >= 11) {
+                alerts.push({
+                  type: 'positive',
+                  badge: 'تحول ملهم من التعثر للنجاح',
+                  student: fullName,
+                  clsName: cls.name,
+                  metric: `${prevTermKey}: ${prevAvg.toFixed(2)} ← ${appState.activeTerm}: ${avg.toFixed(2)} (+${diff.toFixed(2)})`,
+                  action: 'قصة نجاح ملهمة! يُنصح بتكريم التلميذ وتشجيعه علناً لتعزيز ثقته بنفسه.'
+                });
+              } else if (diff >= 2.5) {
+                alerts.push({
+                  type: 'positive',
+                  badge: 'تطور فصلي استثنائي',
+                  student: fullName,
+                  clsName: cls.name,
+                  metric: `${prevTermKey}: ${prevAvg.toFixed(2)} ← ${appState.activeTerm}: ${avg.toFixed(2)} (+${diff.toFixed(2)})`,
+                  action: 'ثناء وتشجيع خاص تقديراً للجهد المضاعف والتحسن الملموس.'
+                });
+              }
+            }
+          }
+        });
+      });
+
+      return alerts;
+    }
+
+    function renderAnomalyRadar(selectedClasses) {
+      const grid = document.getElementById('anomaly-radar-grid');
+      if (!grid) return;
+      const allAlerts = detectPedagogicalAnomalies(selectedClasses);
+      const filtered = radarFilter === 'all' ? allAlerts : allAlerts.filter(a => a.type === radarFilter);
+
+      document.querySelectorAll('.radar-filter-btn').forEach(btn => {
+        const active = btn.dataset.rfilter === radarFilter;
+        const baseColor = btn.dataset.rfilter === 'negative' ? 'text-rose-700' : btn.dataset.rfilter === 'positive' ? 'text-emerald-700' : 'text-slate-700';
+        btn.className = `radar-filter-btn px-3 py-1 rounded-lg transition ${active ? 'bg-indigo-600 text-white' : `${baseColor} hover:bg-white`}`;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-6 text-xs text-slate-400">لا توجد حالات غير مألوفة ضمن هذا الفلتر حالياً.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(a => {
+        const isPos = a.type === 'positive';
+        return `
+          <div class="rounded-xl border ${isPos ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-200 bg-rose-50/40'} p-3.5 flex flex-col gap-1.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-extrabold ${isPos ? 'text-emerald-900' : 'text-rose-900'}">${escapeHtml(a.student)} <span class="font-normal text-slate-500">(${escapeHtml(a.clsName)})</span></span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isPos ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${a.badge}</span>
+            </div>
+            <div class="font-bold ${isPos ? 'text-emerald-800' : 'text-rose-800'}">${a.metric}</div>
+            <div class="text-slate-600 leading-relaxed">${a.action}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderStatsTab() {
+      const classes = getCurrentTermObj().classes;
+      const scopeSel = document.getElementById('stats-scope');
+      const prevScope = scopeSel.value || 'ALL';
+
+      scopeSel.innerHTML = `<option value="ALL">جميع الأفواج (${classes.length})</option>` +
+        classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      if ([...scopeSel.options].some(o => o.value === prevScope)) scopeSel.value = prevScope;
+
+      const selectedClasses = scopeSel.value === 'ALL' ? classes : classes.filter(c => c.id === scopeSel.value);
+
+      // Aggregate stats
+      const mergedStudents = [];
+      const mergedBuckets = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      let maleAvgs = [], femaleAvgs = [], allAvgs = [];
+
+      selectedClasses.forEach(cls => {
+        cls.students.forEach(st => {
+          mergedStudents.push(st);
+          const a = computeAverage(st, cls.formula);
+          if (a === null) return;
+          allAvgs.push(a);
+          if (st.gender === 'F') femaleAvgs.push(a); else maleAvgs.push(a);
+          mergedBuckets[bucketIndex9(a)]++;
+        });
+      });
+
+      const n = allAvgs.length;
+      const avgVal = n ? (allAvgs.reduce((a, b) => a + b, 0) / n) : 0;
+      const passRate = n ? (allAvgs.filter(v => v >= 10).length / n) * 100 : 0;
+      const maxVal = n ? Math.max(...allAvgs) : 0;
+      const minVal = n ? Math.min(...allAvgs) : 0;
+      const fMean = femaleAvgs.length ? femaleAvgs.reduce((a, b) => a + b, 0) / femaleAvgs.length : 0;
+      const mMean = maleAvgs.length ? maleAvgs.reduce((a, b) => a + b, 0) / maleAvgs.length : 0;
+
+      // Median & Standard Deviation (Homogeneity indicator)
+      const sorted = [...allAvgs].sort((a, b) => a - b);
+      const median = !n ? 0 : (n % 2 === 1 ? sorted[Math.floor(n / 2)] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2);
+      const variance = n ? allAvgs.reduce((sum, v) => sum + Math.pow(v - avgVal, 2), 0) / n : 0;
+      const stdDev = Math.sqrt(variance);
+      const homogeneityLabel = stdDev <= 2.5 ? 'قسم متجانس جداً' : stdDev <= 4 ? 'تجانس متوسط' : 'تشتت مرتفع (فوارق كبيرة)';
+
+      document.getElementById('stats-kpi-grid').innerHTML = [
+        { label: 'عدد التلاميذ', val: mergedStudents.length, color: 'text-slate-800', bg: 'bg-white' },
+        { label: 'المعدل العام', val: `${avgVal.toFixed(2)} /20`, color: 'text-blue-700', bg: 'bg-blue-50/50' },
+        { label: 'نسبة النجاح (≥10)', val: `${passRate.toFixed(1)}%`, color: 'text-emerald-700', bg: 'bg-emerald-50/50' },
+        { label: 'أعلى معدل', val: maxVal.toFixed(2), color: 'text-indigo-700', bg: 'bg-white' },
+        { label: 'أدنى معدل', val: minVal.toFixed(2), color: 'text-rose-700', bg: 'bg-white' },
+        { label: 'إناث / ذكور', val: `${fMean.toFixed(1)} / ${mMean.toFixed(1)}`, color: 'text-purple-700', bg: 'bg-white' }
+      ].map(k => `
+        <div class="${k.bg} rounded-2xl border border-slate-200 p-4 shadow-sm text-center">
+          <div class="text-[11px] font-bold text-slate-500">${k.label}</div>
+          <div class="text-lg font-extrabold ${k.color} mt-1">${k.val}</div>
+        </div>
+      `).join('');
+
+      // Advanced Statistical Badges
+      document.getElementById('stats-advanced-badges').innerHTML = `
+        <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">الوسيط: ${median.toFixed(2)}</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">المدى: ${(maxVal - minVal).toFixed(2)}</span>
+        <span class="px-2.5 py-1 rounded-lg ${stdDev <= 2.5 ? 'bg-emerald-100 text-emerald-800' : stdDev <= 4 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'} font-bold">الانحراف المعياري: ${stdDev.toFixed(2)} (${homogeneityLabel})</span>
+      `;
+
+      // Granular Cumulative Sub-Stats (<7, <8, <9, <10, >=10, >=12, >=14, >=16)
+      const pct = c => n ? ((c / n) * 100).toFixed(1) : '0.0';
+      const cumItems = [
+        { lbl: 'تحت 7', cnt: allAvgs.filter(v => v < 7).length, cls: 'bg-rose-50 border-rose-200 text-rose-800' },
+        { lbl: 'تحت 8', cnt: allAvgs.filter(v => v < 8).length, cls: 'bg-rose-50/70 border-rose-200 text-rose-700' },
+        { lbl: 'تحت 9', cnt: allAvgs.filter(v => v < 9).length, cls: 'bg-orange-50 border-orange-200 text-orange-800' },
+        { lbl: 'تحت 10', cnt: allAvgs.filter(v => v < 10).length, cls: 'bg-amber-50 border-amber-200 text-amber-800' },
+        { lbl: '10 فما فوق', cnt: allAvgs.filter(v => v >= 10).length, cls: 'bg-blue-50 border-blue-200 text-blue-800' },
+        { lbl: '12 فما فوق', cnt: allAvgs.filter(v => v >= 12).length, cls: 'bg-indigo-50 border-indigo-200 text-indigo-800' },
+        { lbl: '14 فما فوق', cnt: allAvgs.filter(v => v >= 14).length, cls: 'bg-emerald-50 border-emerald-200 text-emerald-800' },
+        { lbl: '16 فما فوق', cnt: allAvgs.filter(v => v >= 16).length, cls: 'bg-emerald-100/70 border-emerald-300 text-emerald-900' }
+      ];
+      document.getElementById('stats-cumulative-grid').innerHTML = cumItems.map(item => `
+        <div class="rounded-xl border ${item.cls} p-2.5 text-center">
+          <div class="text-[11px] font-extrabold">${item.lbl}</div>
+          <div class="text-base font-extrabold mt-0.5">${item.cnt} <span class="text-[10px] font-bold opacity-80">(${pct(item.cnt)}%)</span></div>
+        </div>
+      `).join('');
+
+      // Anomaly Radar
+      renderAnomalyRadar(selectedClasses);
+
+      // Distribution Chart (9 Granular Buckets)
+      if (chartDist) chartDist.destroy();
+      chartDist = new Chart(document.getElementById('chart-distribution'), {
+        type: 'bar',
+        data: {
+          labels: ['<7', '7-7.99', '8-8.99', '9-9.99', '10-11.99', '12-13.99', '14-15.99', '16-17.99', '18-20'],
+          datasets: [{
+            label: 'عدد التلاميذ',
+            data: mergedBuckets,
+            backgroundColor: ['#b91c1c', '#ef4444', '#f97316', '#f59e0b', '#eab308', '#3b82f6', '#10b981', '#059669', '#047857'],
+            borderRadius: 6
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      // Gender Chart
+      if (chartGender) chartGender.destroy();
+      const fPass = femaleAvgs.length ? (femaleAvgs.filter(v => v >= 10).length / femaleAvgs.length) * 100 : 0;
+      const mPass = maleAvgs.length ? (maleAvgs.filter(v => v >= 10).length / maleAvgs.length) * 100 : 0;
+      chartGender = new Chart(document.getElementById('chart-gender'), {
+        type: 'bar',
+        data: {
+          labels: ['المعدل (/20)', 'نسبة النجاح (%)'],
+          datasets: [
+            { label: 'الذكور', data: [Number(mMean.toFixed(2)), Number(mPass.toFixed(1))], backgroundColor: '#2563eb', borderRadius: 8 },
+            { label: 'الإناث', data: [Number(fMean.toFixed(2)), Number(fPass.toFixed(1))], backgroundColor: '#e11d48', borderRadius: 8 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      // Term Comparison Chart (T1, T2, T3)
+      const termMeans = ['T1', 'T2', 'T3'].map(tk => {
+        const clsList = scopeSel.value === 'ALL' ? appState.terms[tk].classes : appState.terms[tk].classes.filter(c => c.id === scopeSel.value);
+        const vals = [];
+        clsList.forEach(c => c.students.forEach(s => { const a = computeAverage(s, c.formula); if (a !== null) vals.push(a); }));
+        return vals.length ? Number((vals.reduce((x, y) => x + y, 0) / vals.length).toFixed(2)) : 0;
+      });
+
+      if (chartTerms) chartTerms.destroy();
+      chartTerms = new Chart(document.getElementById('chart-terms'), {
+        type: 'line',
+        data: {
+          labels: ['الفصل الأول', 'الفصل الثاني', 'الفصل الثالث'],
+          datasets: [{
+            label: 'تطور المعدل العام',
+            data: termMeans,
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37, 99, 235, 0.12)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 6
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 20 } } }
+      });
+
+      // Detailed Classes Table
+      document.getElementById('stats-classes-tbody').innerHTML = classes.map(cls => {
+        const s = computeClassStats(cls);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-extrabold text-slate-800">${cls.name}</td>
+            <td class="py-2.5 px-2 text-center font-bold">${cls.coef}</td>
+            <td class="py-2.5 px-2 text-center">${s.total}</td>
+            <td class="py-2.5 px-2 text-center font-extrabold text-blue-700">${s.mean.toFixed(2)}</td>
+            <td class="py-2.5 px-2 text-center font-extrabold text-emerald-700">${s.passRate.toFixed(1)}%</td>
+            <td class="py-2.5 px-2 text-center">${s.max.toFixed(2)}</td>
+            <td class="py-2.5 px-2 text-center">${s.min.toFixed(2)}</td>
+            ${s.buckets.map(b => `<td class="py-2.5 px-2 text-center">${b}</td>`).join('')}
+          </tr>
+        `;
+      }).join('');
+
+      renderRemedialTable();
+    }
+
+    function renderRemedialTable() {
+      const minR = parseFloat(document.getElementById('remedial-min').value) || 9.0;
+      const maxR = parseFloat(document.getElementById('remedial-max').value) || 10.0;
+      const tbody = document.getElementById('remedial-tbody');
+
+      // Collect eligible 1AS & 2AS students (explicitly excluding 3AS)
+      const baseClasses = getCurrentTermObj().classes.filter(c => c.level === '1AS' || c.level === '2AS');
+      const rows = [];
+
+      baseClasses.forEach(cls => {
+        cls.students.forEach(st => {
+          const getTermAvg = (tk) => {
+            const tc = appState.terms[tk].classes.find(c => c.id === cls.id);
+            const ts = tc?.students.find(s => s.matricule === st.matricule);
+            return ts ? computeAverage(ts, tc.formula) : null;
+          };
+          const a1 = getTermAvg('T1');
+          const a2 = getTermAvg('T2');
+          const a3 = getTermAvg('T3');
+          const valid = [a1, a2, a3].filter(v => v !== null);
+          if (!valid.length) return;
+          const refAvg = valid.reduce((x, y) => x + y, 0) / valid.length;
+          if (refAvg >= minR && refAvg < maxR) {
+            rows.push({ clsName: cls.name, st, a1, a2, a3, refAvg });
+          }
+        });
+      });
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">لا يوجد تلاميذ من الأولى أو الثانية ثانوي ضمن مجال الاستدراك (${minR} – ${maxR}).</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((r, i) => `
+        <tr class="hover:bg-amber-50/40">
+          <td class="py-2 px-3 font-bold text-slate-400">${i + 1}</td>
+          <td class="py-2 px-3 font-bold text-slate-700">${r.clsName}</td>
+          <td class="py-2 px-3 font-extrabold text-slate-900">${r.st.lastName} ${r.st.firstName}</td>
+          <td class="py-2 px-2 text-center">${r.a1 !== null ? r.a1.toFixed(2) : '--'}</td>
+          <td class="py-2 px-2 text-center">${r.a2 !== null ? r.a2.toFixed(2) : '--'}</td>
+          <td class="py-2 px-2 text-center">${r.a3 !== null ? r.a3.toFixed(2) : '--'}</td>
+          <td class="py-2 px-2 text-center font-extrabold text-amber-800">${r.refAvg.toFixed(2)}</td>
+          <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">معني بالاستدراك</span></td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 10. CERTIFICATES BUILDER (LINE-BY-LINE BILINGUAL + LATIN TRANSLITERATION)
+    // =========================================================================
+    const DZ_NAMES_DICT = {
+      'ياسين': 'Yacine', 'سيرين': 'Serine', 'أيوب': 'Ayoub', 'ايوب': 'Ayoub', 'مريم': 'Meriem',
+      'أمين': 'Amine', 'امين': 'Amine', 'رميساء': 'Rymessa', 'إسلام': 'Islam', 'اسلام': 'Islam',
+      'نهال': 'Nihal', 'كوثر': 'Kaouther', 'محمد': 'Mohamed', 'آية': 'Aya', 'اية': 'Aya',
+      'حسام': 'Houssem', 'ملاك': 'Malak', 'أسامة': 'Oussama', 'اسامة': 'Oussama', 'نور': 'Nour',
+      'الهدى': 'El Houda', 'عبد': 'Abdel', 'الحق': 'Hak', 'أماني': 'Amani', 'اماني': 'Amani',
+      'ريان': 'Rayane', 'هديل': 'Hadil', 'أنس': 'Anes', 'انس': 'Anes', 'إيناس': 'Ines', 'ايناس': 'Ines',
+      'وائل': 'Wail', 'لينا': 'Lina', 'أكرم': 'Akram', 'اكرم': 'Akram', 'يوسف': 'Youssef',
+      'إبراهيم': 'Ibrahim', 'ابراهيم': 'Ibrahim', 'أحمد': 'Ahmed', 'احمد': 'Ahmed', 'خالد': 'Khaled',
+      'عمر': 'Omar', 'علي': 'Ali', 'فاطمة': 'Fatima', 'خديجة': 'Khadidja', 'زينب': 'Zineb',
+      'هند': 'Hind', 'رتاج': 'Ritadj', 'بسمة': 'Besma', 'مروة': 'Marwa', 'رواء': 'Rawa',
+      'دعاء': 'Douaa', 'إكرام': 'Ikram', 'اكرام': 'Ikram', 'أمينة': 'Amina', 'امينة': 'Amina',
+      'وفاء': 'Wafa', 'مرام': 'Maram', 'رضا': 'Reda', 'لطفي': 'Lotfi', 'أنيس': 'Anis', 'انيس': 'Anis',
+      'مهدي': 'Mehdi', 'ياسر': 'Yasser', 'وليد': 'Walid', 'سارة': 'Sara', 'إيمان': 'Imane',
+      'بن': 'Ben', 'بوزيد': 'Bouzid', 'منصوري': 'Mansouri', 'حداد': 'Haddad', 'قاسمي': 'Kacemi',
+      'شريف': 'Cherif', 'زروقي': 'Zerrouki', 'بلقاسم': 'Belkacem', 'رحماني': 'Rahmani',
+      'سليماني': 'Slimani', 'براهيمي': 'Brahimi', 'عمراني': 'Amrani', 'مرابط': 'Merabet',
+      'تومي': 'Toumi', 'سعيدي': 'Saidi', 'خليفي': 'Khelifi', 'دحماني': 'Dahmani',
+      'لعربي': 'Larbi', 'بركات': 'Barakat', 'كريمي': 'Karimi', 'طاهري': 'Tahri', 'نوري': 'Nouri',
+      'عيسات': 'Aissat', 'المالك': 'Malek', 'الكريم': 'Krim', 'اللطيف': 'Latif', 'الفتاح': 'Fetah',
+      'الوهاب': 'Ouahab', 'الله': 'Allah', 'الدين': 'Eddine', 'شمس': 'Chams', 'فخر': 'Fakhr'
+    };
+
+    function transliterateWordArToLatin(word) {
+      const clean = word.trim();
+      if (!clean) return '';
+      if (/^[A-Za-z0-9\-']+$/.test(clean)) return clean;
+      if (DZ_NAMES_DICT[clean]) return DZ_NAMES_DICT[clean];
+
+      const charMap = {
+        'ا': 'a', 'أ': 'a', 'إ': 'i', 'آ': 'a', 'ى': 'a', 'ب': 'b', 'ت': 't', 'ة': 'a',
+        'ث': 'th', 'ج': 'dj', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'dh', 'ر': 'r', 'ز': 'z',
+        'س': 's', 'ش': 'ch', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'dh', 'ع': 'a', 'غ': 'gh',
+        'ف': 'f', 'ق': 'k', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'و': 'ou',
+        'ؤ': 'ou', 'ي': 'i', 'ئ': 'i', 'ء': ''
+      };
+      let w = clean;
+      let prefix = '';
+      if (w.startsWith('ال') && w.length > 3) { prefix = 'El '; w = w.slice(2); }
+      else if (w.startsWith('بو') && w.length > 3) { prefix = 'Bou'; w = w.slice(2); }
+      else if (w.startsWith('بل') && w.length > 3) { prefix = 'Bel'; w = w.slice(2); }
+
+      let out = '';
+      for (let i = 0; i < w.length; i++) {
+        const ch = w[i];
+        if (i === 0 && ch === 'و') { out += 'w'; continue; }
+        if (i === 0 && ch === 'ي') { out += 'y'; continue; }
+        out += charMap[ch] !== undefined ? charMap[ch] : ch;
+      }
+      const res = (prefix + out).replace(/aa+/g, 'a').replace(/ii+/g, 'i');
+      return res.charAt(0).toUpperCase() + res.slice(1);
+    }
+
+    function transliterateArabicToLatin(fullArabic) {
+      const words = String(fullArabic || '').trim().split(/\s+/).filter(Boolean);
+      const out = [];
+      for (let i = 0; i < words.length; i++) {
+        if (words[i] === 'عبد' && words[i + 1]) {
+          const next = transliterateWordArToLatin(words[i + 1]).replace(/^El\s+/i, '');
+          out.push('Abdel' + next.toLowerCase());
+          i++;
+        } else if (words[i] === 'بن' && words[i + 1]) {
+          out.push('Ben' + transliterateWordArToLatin(words[i + 1]).toLowerCase());
+          i++;
+        } else {
+          out.push(transliterateWordArToLatin(words[i]));
+        }
+      }
+      return out.join(' ');
+    }
+
+    function translateSubjectLabel(subjectKey, lang) {
+      const map = {
+        'اللغة الإنجليزية': { fr: 'Langue Anglaise', en: 'English Language' },
+        'اللغة الفرنسية': { fr: 'Langue Française', en: 'French Language' },
+        'اللغة العربية': { fr: 'Langue Arabe', en: 'Arabic Language' },
+        'رياضيات': { fr: 'Mathématiques', en: 'Mathematics' },
+        'فيزياء': { fr: 'Sciences Physiques', en: 'Physics' },
+        'علوم طبيعية': { fr: 'Sciences Naturelles', en: 'Natural Sciences' },
+        'تاريخ وجغرافيا': { fr: 'Histoire & Géographie', en: 'History & Geography' },
+        'فلسفة': { fr: 'Philosophie', en: 'Philosophy' },
+        'علوم إسلامية': { fr: 'Sciences Islamiques', en: 'Islamic Sciences' },
+        'تكنولوجيا': { fr: 'Technologie', en: 'Technology' },
+        'إعلام آلي': { fr: 'Informatique', en: 'Computer Science' },
+        'تسيير محاسبي': { fr: 'Gestion Comptable', en: 'Accounting & Management' },
+        'اقتصاد': { fr: 'Économie & Management', en: 'Economics & Management' }
+      };
+      return map[subjectKey]?.[lang] || transliterateArabicToLatin(subjectKey);
+    }
+
+    function translateClassLabel(cls, lang) {
+      const streamMap = {
+        'علوم': { fr: 'Sciences & Technologie', en: 'Science & Technology' },
+        'آداب': { fr: 'Lettres', en: 'Literature' },
+        'آداب وفلسفة': { fr: 'Lettres & Philosophie', en: 'Literature & Philosophy' },
+        'لغات أجنبية': { fr: 'Langues Étrangères', en: 'Foreign Languages' },
+        'علوم تجريبية': { fr: 'Sciences Expérimentales', en: 'Experimental Sciences' },
+        'رياضيات': { fr: 'Mathématiques', en: 'Mathematics' },
+        'تقني رياضي': { fr: 'Technique Mathématique', en: 'Technical Mathematics' },
+        'تسيير واقتصاد': { fr: 'Gestion & Économie', en: 'Management & Economics' }
+      };
+      const grpMatch = String(cls.name || '').match(/(\d+)\s*$/);
+      const grp = grpMatch ? ` ${grpMatch[1]}` : '';
+      return `${cls.level} ${streamMap[cls.stream]?.[lang] || cls.stream}${grp}`;
+    }
+
+    function getStudentLatinName(student) {
+      if (student.latinName && student.latinName.trim()) return student.latinName;
+      return transliterateArabicToLatin(`${student.lastName} ${student.firstName}`);
+    }
+
+    function buildCertificateHTML(student, cls, forPrint = false) {
+      const avg = computeAverage(student, cls.formula) ?? 0;
+      const isF = student.gender === 'F';
+      const themeClass = isF ? 'cert-female' : 'cert-male';
+      const mode = document.getElementById('cert-lang-mode').value;
+      const langs = mode.split('-'); // e.g. ['ar', 'en'] or ['ar'] or ['fr', 'en']
+      const hasAr = langs.includes('ar');
+      const hasLatin = langs.includes('fr') || langs.includes('en');
+
+      const termLabels = {
+        T1: { ar: 'الفصل الأول', fr: '1er Trimestre', en: 'First Term' },
+        T2: { ar: 'الفصل الثاني', fr: '2ème Trimestre', en: 'Second Term' },
+        T3: { ar: 'الفصل الثالث', fr: '3ème Trimestre', en: 'Third Term' }
+      }[appState.activeTerm];
+
+      const awardTier = avg >= 16
+        ? { ar: 'شهادة تهنئة وتفوق', fr: 'Certificat de Félicitations', en: 'Certificate of Excellence' }
+        : avg >= 14
+        ? { ar: 'شهادة تشجيع وتقدير', fr: 'Certificat d’Encouragement', en: 'Certificate of Merit' }
+        : { ar: 'لوحة شرف وتقدير', fr: 'Tableau d’Honneur', en: 'Certificate of Recognition' };
+
+      const headerLine = {
+        ar: 'الجمهورية الجزائرية الديمقراطية الشعبية • وزارة التربية الوطنية',
+        fr: 'République Algérienne Démocratique et Populaire • Ministère de l’Éducation Nationale',
+        en: "People's Democratic Republic of Algeria • Ministry of National Education"
+      };
+
+      const schoolLine = {
+        ar: `${escapeHtml(appState.meta.wilaya)} — ${escapeHtml(appState.meta.school)}`,
+        fr: `${escapeHtml(transliterateArabicToLatin(appState.meta.wilaya))} — ${escapeHtml(transliterateArabicToLatin(appState.meta.school))}`,
+        en: `${escapeHtml(transliterateArabicToLatin(appState.meta.wilaya))} — ${escapeHtml(transliterateArabicToLatin(appState.meta.school))}`
+      };
+
+      const introLine = {
+        ar: `تُمنح هذه الشهادة ${isF ? 'للتلميذة المتفوقة' : 'للتلميذ المتفوق'}:`,
+        fr: `Décerné à l’élève brillant${isF ? 'e' : ''} :`,
+        en: 'Proudly presented to the outstanding student:'
+      };
+
+      const bodyLine = {
+        ar: `من قسم <strong>${escapeHtml(cls.name)}</strong>، تقديراً لنتائج${isF ? 'ها' : 'ه'} المشرفة في مادة <strong>${escapeHtml(cls.subject)}</strong> خلال <strong>${termLabels.ar} (${escapeHtml(appState.meta.year)})</strong>`,
+        fr: `Classe : <strong>${escapeHtml(translateClassLabel(cls, 'fr'))}</strong> — Pour ses excellents résultats en <strong>${escapeHtml(translateSubjectLabel(cls.subjectKey, 'fr'))}</strong> durant le <strong>${termLabels.fr} (${escapeHtml(appState.meta.year)})</strong>`,
+        en: `Class: <strong>${escapeHtml(translateClassLabel(cls, 'en'))}</strong> — In recognition of remarkable achievement in <strong>${escapeHtml(translateSubjectLabel(cls.subjectKey, 'en'))}</strong> during the <strong>${termLabels.en} (${escapeHtml(appState.meta.year)})</strong>`
+      };
+
+      const avgLabel = {
+        ar: 'بمعدل',
+        fr: 'Moyenne',
+        en: 'Average'
+      };
+
+      const latinVal = getStudentLatinName(student);
+
+      // Line-by-line paired rendering for every element
+      const renderPairedLines = (dict, cssClass, isPrimary = false) =>
+        langs.map((l, i) => `<div dir="${l === 'ar' ? 'rtl' : 'ltr'}" class="${cssClass} ${i > 0 ? 'opacity-85 mt-0.5' : ''}">${dict[l]}</div>`).join('');
+
+      const badgeContent = langs.map((l, i) =>
+        `<div dir="${l === 'ar' ? 'rtl' : 'ltr'}" class="${l === 'ar' ? 'font-cert text-lg' : 'text-sm tracking-wide'} ${i > 0 ? 'mt-0.5 opacity-95 border-t border-white/30 pt-0.5' : ''}">${awardTier[l]}</div>`
+      ).join('');
+
+      const arabicNameBlock = hasAr
+        ? `<h2 dir="rtl" class="text-2xl sm:text-3xl font-extrabold cert-accent font-cert leading-tight">${escapeHtml(student.lastName)} ${escapeHtml(student.firstName)}</h2>`
+        : '';
+
+      const latinNameBlock = hasLatin
+        ? (forPrint
+            ? `<div dir="ltr" class="text-xl sm:text-2xl font-extrabold cert-accent tracking-wide mt-1">${escapeHtml(latinVal)}</div>`
+            : `<div dir="ltr" class="mt-1 flex flex-col items-center">
+                 <input type="text" id="cert-latin-editable" value="${escapeHtml(latinVal)}"
+                   class="text-center text-xl sm:text-2xl font-extrabold cert-accent tracking-wide bg-white/60 hover:bg-white border-b-2 border-dashed border-slate-400 focus:border-blue-600 focus:outline-none px-3 py-0.5 rounded-t-md w-full max-w-md transition"
+                   title="الاسم باللاتينية (قابل للتعديل المباشر)" />
+                 <span class="text-[10px] text-slate-400 mt-0.5 no-print">✎ الاسم باللاتينية مقترح تلقائياً — انقر عليه لتعديل التهجئة فقط</span>
+               </div>`)
+        : '';
+
+      // Signatories (Exact requested visual order: Right = Censor, Center = Director, Left = Teacher)
+      const showCensor = document.getElementById('sig-censor').checked;
+      const showDirector = document.getElementById('sig-director').checked;
+      const showTeacher = document.getElementById('sig-teacher').checked;
+
+      const lblCensor = document.getElementById('sig-censor-label').value || 'الناظر';
+      const lblDirector = document.getElementById('sig-director-label').value || 'المديرة';
+      const lblTeacher = document.getElementById('sig-teacher-label').value || 'الأستاذ';
+
+      const sigSub = {
+        censor: { ar: '', fr: 'Le Censeur', en: 'Academic Dean' },
+        director: { ar: '', fr: 'La Directrice', en: 'The Principal' },
+        teacher: { ar: '', fr: 'L’Enseignant(e)', en: 'The Teacher' }
+      };
+      const secondLang = langs.find(l => l !== 'ar');
+
+      const sigItems = [];
+      if (showCensor) {
+        sigItems.push(`
+          <div class="text-center flex-1">
+            <div class="text-xs font-extrabold text-slate-800">${escapeHtml(lblCensor)}</div>
+            ${secondLang ? `<div class="text-[10px] font-bold text-slate-500">${sigSub.censor[secondLang]}</div>` : ''}
+            <div class="h-14 flex items-center justify-center text-[10px] text-slate-400">الإمضاء والختم</div>
+          </div>`);
+      }
+      if (showDirector) {
+        sigItems.push(`
+          <div class="text-center flex-1">
+            <div class="text-xs font-extrabold text-slate-800">${escapeHtml(lblDirector)}</div>
+            ${secondLang ? `<div class="text-[10px] font-bold text-slate-500">${sigSub.director[secondLang]}</div>` : ''}
+            <div class="h-14 flex items-center justify-center text-[10px] text-slate-400">الإمضاء والختم</div>
+          </div>`);
+      }
+      if (showTeacher) {
+        sigItems.push(`
+          <div class="text-center flex-1 relative">
+            <div class="text-xs font-extrabold text-slate-800">${escapeHtml(lblTeacher)}: ${escapeHtml(appState.meta.teacher)}</div>
+            ${secondLang ? `<div class="text-[10px] font-bold text-slate-500">${sigSub.teacher[secondLang]}</div>` : ''}
+            <div class="h-14 flex items-center justify-center relative">
+              ${appState.branding.stamp ? `<img src="${appState.branding.stamp}" alt="الختم" class="max-h-14 object-contain" />` : `<span class="text-[10px] text-slate-400">إمضاء الأستاذ</span>`}
+            </div>
+          </div>`);
+      }
+
+      // Logos Header
+      const logosBar = (appState.branding.schoolLogo || appState.branding.teacherLogo) ? `
+        <div class="flex items-center justify-between mb-2">
+          <div class="w-16 h-12 flex items-center justify-start">
+            ${appState.branding.schoolLogo ? `<img src="${appState.branding.schoolLogo}" alt="شعار الثانوية" class="max-h-12 object-contain" />` : ''}
+          </div>
+          <div class="w-16 h-12 flex items-center justify-end">
+            ${appState.branding.teacherLogo ? `<img src="${appState.branding.teacherLogo}" alt="شعار الأستاذ" class="max-h-12 object-contain" />` : ''}
+          </div>
+        </div>` : '';
+
+      return `
+        <div class="cert-frame ${themeClass} p-6 sm:p-8 text-center space-y-3" dir="rtl">
+          ${logosBar}
+          <div class="space-y-0.5">${renderPairedLines(headerLine, 'text-[11px] font-bold text-slate-600')}</div>
+          <div class="space-y-0.5">${renderPairedLines(schoolLine, 'text-xs font-extrabold text-slate-700')}</div>
+          <div class="py-1">
+            <div class="inline-block px-7 py-2 rounded-2xl cert-badge font-extrabold shadow-md">${badgeContent}</div>
+          </div>
+          <div class="space-y-0.5">${renderPairedLines(introLine, 'text-xs font-bold text-slate-600')}</div>
+          <div class="py-1">${arabicNameBlock}${latinNameBlock}</div>
+          <div class="space-y-1 max-w-2xl mx-auto">${renderPairedLines(bodyLine, 'text-xs text-slate-700 leading-relaxed')}</div>
+          <div class="pt-1">
+            <span class="inline-flex items-center gap-2 px-4 py-1 rounded-full cert-badge text-sm font-extrabold shadow-sm">
+              <span>${langs.map(l => avgLabel[l]).join(' / ')} :</span>
+              <span dir="ltr">${avg.toFixed(2)} / 20</span>
+            </span>
+          </div>
+          ${sigItems.length ? `<div class="mt-5 pt-4 border-t cert-line flex items-start justify-around gap-4" dir="rtl">${sigItems.join('')}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function renderCertificatesTab() {
+      const classes = getCurrentTermObj().classes;
+      const clsSel = document.getElementById('cert-class-select');
+      const stSel = document.getElementById('cert-student-select');
+      const preview = document.getElementById('cert-preview-container');
+
+      if (!classes.length) {
+        clsSel.innerHTML = '';
+        stSel.innerHTML = '';
+        preview.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">يرجى تحميل بيانات فصل أولاً لمعاينة وطباعة الشهادات.</div>`;
+        return;
+      }
+
+      const prevCls = clsSel.value || classes[0].id;
+      clsSel.innerHTML = classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      if ([...clsSel.options].some(o => o.value === prevCls)) clsSel.value = prevCls;
+
+      const cls = classes.find(c => c.id === clsSel.value) || classes[0];
+      const prevSt = stSel.value;
+      stSel.innerHTML = cls.students.map((s, i) => {
+        const a = computeAverage(s, cls.formula);
+        return `<option value="${i}">${s.lastName} ${s.firstName} (${a !== null ? a.toFixed(2) : '--'})</option>`;
+      }).join('');
+      if (prevSt && [...stSel.options].some(o => o.value === prevSt)) stSel.value = prevSt;
+
+      const stIdx = parseInt(stSel.value || '0', 10);
+      const student = cls.students[stIdx] || cls.students[0];
+      if (!student) return;
+
+      const themeBadge = document.getElementById('cert-theme-badge');
+      if (student.gender === 'F') {
+        themeBadge.className = 'px-2.5 py-1 rounded-full font-bold bg-rose-100 text-rose-800';
+        themeBadge.textContent = 'قالب الإناث (أحمر)';
+      } else {
+        themeBadge.className = 'px-2.5 py-1 rounded-full font-bold bg-blue-100 text-blue-800';
+        themeBadge.textContent = 'قالب الذكور (أزرق)';
+      }
+
+      const minAvg = parseFloat(document.getElementById('cert-min-avg').value) || 14;
+      const eligibleCount = cls.students.filter(s => {
+        const a = computeAverage(s, cls.formula);
+        return a !== null && a >= minAvg;
+      }).length;
+      document.getElementById('batch-cert-btn-label').textContent = `طباعة جماعية (${eligibleCount} شهادة ≥ ${minAvg})`;
+
+      preview.innerHTML = buildCertificateHTML(student, cls, false);
+
+      // Wire the ONLY editable field on the certificate (Latin Name)
+      const latinInp = document.getElementById('cert-latin-editable');
+      if (latinInp) {
+        latinInp.addEventListener('input', (e) => {
+          student.latinName = e.target.value;
+          saveState();
+        });
+      }
+    }
+
+    function printHTMLContent(htmlContent) {
+      const area = document.getElementById('print-area');
+      area.innerHTML = htmlContent;
+      area.classList.remove('hidden');
+      setTimeout(() => {
+        window.print();
+        area.classList.add('hidden');
+      }, 200);
+    }
+
+    // =========================================================================
+    // 11. VOICE ENTRY (WEB SPEECH API)
+    // =========================================================================
+    let speechRec = null;
+    let voiceIdx = 0;
+
+    function parseSpokenNumber(text) {
+      const t = text.trim().replace(',', '.');
+      const numMatch = t.match(/\d+(\.\d+)?/);
+      if (numMatch) {
+        const n = parseFloat(numMatch[0]);
+        if (n >= 0 && n <= 20) return n;
+      }
+      const arMap = {
+        'صفر': 0, 'واحد': 1, 'اثنان': 2, 'اثنين': 2, 'ثلاثة': 3, 'أربعة': 4, 'اربعة': 4,
+        'خمسة': 5, 'ستة': 6, 'سبعة': 7, 'ثمانية': 8, 'تسعة': 9, 'عشرة': 10,
+        'احدى عشر': 11, 'أحد عشر': 11, 'اثنا عشر': 12, 'ثلاثة عشر': 13, 'أربعة عشر': 14,
+        'خمسة عشر': 15, 'ستة عشر': 16, 'سبعة عشر': 17, 'ثمانية عشر': 18, 'تسعة عشر': 19, 'عشرون': 20, 'عشرين': 20
+      };
+      let base = null;
+      for (const [k, v] of Object.entries(arMap)) {
+        if (t.includes(k)) { base = v; break; }
+      }
+      if (base !== null) {
+        if (t.includes('ونصف') || t.includes('ونص')) base += 0.5;
+        else if (t.includes('وربع')) base += 0.25;
+        return Math.min(20, base);
+      }
+      return null;
+    }
+
+    function updateVoiceTargetDisplay() {
+      const cls = getActiveClass();
+      if (!cls || !cls.students[voiceIdx]) return;
+      const st = cls.students[voiceIdx];
+      document.getElementById('voice-target-student').textContent = `التلميذ (${voiceIdx + 1}/${cls.students.length}): ${st.lastName} ${st.firstName}`;
+    }
+
+    // =========================================================================
+    // 12. CAMERA & IMAGE OCR (TESSERACT.JS + OPTIONAL FREE GEMINI VISION)
+    // =========================================================================
+    let cameraStream = null;
+    let ocrImageDataUrl = '';
+
+    async function runImageOCR() {
+      if (!ocrImageDataUrl) {
+        showToast('يرجى رفع صورة أو التقاطها بالكاميرا أولاً.', 'warning');
+        return;
+      }
+      const progressEl = document.getElementById('ocr-progress-bar');
+      progressEl.classList.remove('hidden');
+      progressEl.textContent = 'جاري تحليل الصورة واستخراج النقاط...';
+
+      try {
+        // Optional Free Gemini Vision API if user provided key
+        if (appState.branding.geminiKey && appState.branding.geminiKey.trim().startsWith('AIza')) {
+          progressEl.textContent = 'جاري القراءة بدقة عالية عبر Gemini Vision المجاني...';
+          const base64 = ocrImageDataUrl.split(',')[1];
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(appState.branding.geminiKey.trim())}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: 'Extract all student grades (numbers between 0 and 20, e.g. 14.5 or 12) in vertical order from this grade sheet image. Return ONLY one number per line, nothing else.' },
+                  { inline_data: { mime_type: 'image/jpeg', data: base64 } }
+                ]
+              }]
+            })
+          });
+          const data = await resp.json();
+          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const nums = txt.match(/\b(?:20(?:\.0+)?|[01]?\d(?:[.,]\d{1,2})?)\b/g) || [];
+          document.getElementById('ocr-extracted-text').value = nums.map(n => n.replace(',', '.')).join('\n');
+          progressEl.textContent = `تم استخراج ${nums.length} نقطة عبر Gemini Vision بنجاح! راجعها ثم اضغط اعتماد.`;
+          return;
+        }
+
+        // Default 100% Free Client-Side OCR via Tesseract.js
+        const result = await Tesseract.recognize(ocrImageDataUrl, 'eng', {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              progressEl.textContent = `جاري القراءة المحلية المجانية (OCR): ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+        const text = result?.data?.text || '';
+        const matches = text.match(/\b(?:20(?:\.0+)?|[01]?\d(?:[.,]\d{1,2})?)\b/g) || [];
+        document.getElementById('ocr-extracted-text').value = matches.map(n => n.replace(',', '.')).join('\n');
+        progressEl.textContent = `تم استخراج ${matches.length} نقطة محلياً. راجع الأرقام وعدّل أي رقم قبل الاعتماد.`;
+      } catch (err) {
+        progressEl.textContent = 'تعذر تحليل الصورة تلقائياً؛ يمكنك كتابة أو لصق النقاط مباشرة في المربع أسفله.';
+      }
+    }
+
+    // =========================================================================
+    // 13. HELPERS & EVENT WIRING
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function switchTab(tabId) {
+      appState.activeTab = tabId;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const panel = document.getElementById(`tab-${tabId}`);
+      if (panel) panel.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.className = `nav-tab flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 whitespace-nowrap transition ${active ? 'border-blue-400 text-white' : 'border-transparent text-slate-300 hover:text-white'}`;
+      });
+
+      if (tabId === 'stats') renderStatsTab();
+      if (tabId === 'certificates') renderCertificatesTab();
+    }
+
+    function renderBrandingPreviews() {
+      const bindImg = (key, imgId, phId) => {
+        const img = document.getElementById(imgId);
+        const ph = document.getElementById(phId);
+        if (appState.branding[key]) {
+          img.src = appState.branding[key];
+          img.classList.remove('hidden');
+          ph.classList.add('hidden');
+        } else {
+          img.classList.add('hidden');
+          ph.classList.remove('hidden');
+        }
+      };
+      bindImg('schoolLogo', 'preview-school-logo', 'placeholder-school-logo');
+      bindImg('teacherLogo', 'preview-teacher-logo', 'placeholder-teacher-logo');
+      bindImg('stamp', 'preview-stamp', 'placeholder-stamp');
+      document.getElementById('gemini-api-key').value = appState.branding.geminiKey || '';
+    }
+
+    function wireImageUpload(inputId, brandKey) {
+      document.getElementById(inputId).addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          appState.branding[brandKey] = ev.target.result;
+          saveState();
+          renderBrandingPreviews();
+          renderCertificatesTab();
+          showToast('تم رفع الصورة وتحديث المعاينة بنجاح!', 'success');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // Tabs
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Term Switcher
+      document.querySelectorAll('.term-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.activeTerm = btn.dataset.term;
+          const classes = getCurrentTermObj().classes;
+          appState.activeClassId = classes[0]?.id || null;
+          saveState();
+          renderAll();
+        });
+      });
+
+      // Excel Upload & Drag-Drop
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('xlsx-file-input');
+      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('bg-blue-100'); });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('bg-blue-100'));
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('bg-blue-100');
+        if (e.dataTransfer.files?.[0]) parseExcelFile(e.dataTransfer.files[0]);
+      });
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files?.[0]) parseExcelFile(e.target.files[0]);
+      });
+
+      // Demo Data & Export Excel
+      document.getElementById('btn-load-demo').addEventListener('click', () => loadDemoData(false));
+      document.getElementById('btn-export-xlsx').addEventListener('click', exportToExcel);
+
+      // Backup & Restore JSON
+      document.getElementById('btn-backup-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `RasdPro_Backup_${appState.meta.year || '2026'}.json`;
+        a.click();
+        showToast('تم تحميل النسخة الاحتياطية بنجاح.', 'success');
+      });
+      document.getElementById('json-restore-input').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed && parsed.terms) {
+              appState = { ...appState, ...parsed };
+              saveState();
+              renderAll();
+              showToast('تم استرجاع النسخة الاحتياطية بنجاح!', 'success');
+            }
+          } catch { showToast('ملف النسخة الاحتياطية غير صالح.', 'error'); }
+        };
+        r.readAsText(file);
+      });
+
+      // Metadata live edits
+      ['teacher', 'school', 'wilaya', 'year', 'subject'].forEach(k => {
+        document.getElementById(`meta-${k}`).addEventListener('input', (e) => {
+          appState.meta[k] = e.target.value;
+          saveState();
+          document.getElementById('header-subtitle').textContent = `${appState.meta.school} • ${appState.meta.teacher} • ${appState.meta.year}`;
+        });
+      });
+
+      // Student search
+      document.getElementById('student-search').addEventListener('input', renderGradesTab);
+
+      // Voice Drawer
+      document.getElementById('btn-toggle-voice').addEventListener('click', () => {
+        document.getElementById('voice-panel').classList.toggle('hidden');
+        voiceIdx = 0;
+        updateVoiceTargetDisplay();
+      });
+      document.getElementById('btn-close-voice').addEventListener('click', () => {
+        if (speechRec) speechRec.stop();
+        document.getElementById('voice-panel').classList.add('hidden');
+      });
+      document.getElementById('btn-start-voice').addEventListener('click', () => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          showToast('المتصفح الحالي لا يدعم التعرف الصوتي (استخدم Chrome أو Edge).', 'warning');
+          return;
+        }
+        const cls = getActiveClass();
+        if (!cls) return;
+        speechRec = new SR();
+        speechRec.lang = document.getElementById('voice-lang').value;
+        speechRec.continuous = true;
+        speechRec.interimResults = false;
+        speechRec.onresult = (event) => {
+          const last = event.results[event.results.length - 1][0].transcript;
+          document.getElementById('voice-transcript').textContent = `تم سماع: "${last}"`;
+          if (last.includes('التالي') || last.toLowerCase().includes('next')) {
+            voiceIdx = Math.min(cls.students.length - 1, voiceIdx + 1);
+            updateVoiceTargetDisplay();
+            return;
+          }
+          if (last.includes('تراجع') || last.toLowerCase().includes('back')) {
+            voiceIdx = Math.max(0, voiceIdx - 1);
+            updateVoiceTargetDisplay();
+            return;
+          }
+          const num = parseSpokenNumber(last);
+          if (num !== null && cls.students[voiceIdx]) {
+            const col = document.getElementById('voice-column').value;
+            cls.students[voiceIdx][col] = num;
+            saveState();
+            voiceIdx = Math.min(cls.students.length - 1, voiceIdx + 1);
+            updateVoiceTargetDisplay();
+            renderGradesTab();
+          }
+        };
+        speechRec.start();
+        document.getElementById('btn-start-voice').classList.add('hidden');
+        document.getElementById('btn-stop-voice').classList.remove('hidden');
+        updateVoiceTargetDisplay();
+      });
+      document.getElementById('btn-stop-voice').addEventListener('click', () => {
+        if (speechRec) speechRec.stop();
+        document.getElementById('btn-start-voice').classList.remove('hidden');
+        document.getElementById('btn-stop-voice').classList.add('hidden');
+      });
+
+      // OCR / Camera Drawer
+      document.getElementById('btn-toggle-ocr').addEventListener('click', () => {
+        document.getElementById('ocr-panel').classList.toggle('hidden');
+      });
+      document.getElementById('btn-close-ocr').addEventListener('click', () => {
+        if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+        document.getElementById('ocr-panel').classList.add('hidden');
+      });
+      document.getElementById('ocr-file-input').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          ocrImageDataUrl = ev.target.result;
+          const img = document.getElementById('ocr-preview');
+          img.src = ocrImageDataUrl;
+          img.classList.remove('hidden');
+          document.getElementById('ocr-video').classList.add('hidden');
+          document.getElementById('ocr-empty-hint').classList.add('hidden');
+        };
+        r.readAsDataURL(file);
+      });
+      document.getElementById('btn-start-camera').addEventListener('click', async () => {
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          const video = document.getElementById('ocr-video');
+          video.srcObject = cameraStream;
+          video.classList.remove('hidden');
+          document.getElementById('ocr-preview').classList.add('hidden');
+          document.getElementById('ocr-empty-hint').classList.add('hidden');
+          document.getElementById('btn-capture-camera').classList.remove('hidden');
+        } catch {
+          showToast('تعذر فتح الكاميرا (تأكد من منح الإذن أو استخدم رفع الصورة).', 'warning');
+        }
+      });
+      document.getElementById('btn-capture-camera').addEventListener('click', () => {
+        const video = document.getElementById('ocr-video');
+        const canvas = document.getElementById('ocr-canvas');
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        ocrImageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+        const img = document.getElementById('ocr-preview');
+        img.src = ocrImageDataUrl;
+        img.classList.remove('hidden');
+        video.classList.add('hidden');
+        if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+        document.getElementById('btn-capture-camera').classList.add('hidden');
+        showToast('تم التقاط الصورة! اضغط "قراءة النقاط الآن".', 'success');
+      });
+      document.getElementById('btn-run-ocr').addEventListener('click', runImageOCR);
+      document.getElementById('btn-apply-ocr').addEventListener('click', () => {
+        const cls = getActiveClass();
+        if (!cls) return;
+        const col = document.getElementById('ocr-target-col').value;
+        const lines = document.getElementById('ocr-extracted-text').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        let applied = 0;
+        lines.forEach((line, idx) => {
+          const val = parseFloat(line.replace(',', '.'));
+          if (!isNaN(val) && val >= 0 && val <= 20 && cls.students[idx]) {
+            cls.students[idx][col] = val;
+            applied++;
+          }
+        });
+        saveState();
+        renderGradesTab();
+        showToast(`تم إدراج ${applied} نقطة في الجدول بنجاح!`, 'success');
+      });
+
+      // Remarks Controls
+      document.querySelectorAll('.rlang-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.remarksLang = btn.dataset.rlang;
+          saveState();
+          renderRemarksTab();
+        });
+      });
+      document.getElementById('btn-remarks-clear').addEventListener('click', () => {
+        const cls = getActiveClass();
+        if (!cls) return;
+        cls.students.forEach(s => { s.obs = ''; s.cons = ''; });
+        saveState();
+        renderRemarksTab();
+        renderGradesTab();
+        showToast('تم مسح ملاحظات الفوج للكتابة اليدوية الحرة.', 'info');
+      });
+      document.getElementById('btn-remarks-preset').addEventListener('click', () => {
+        const cls = getActiveClass();
+        if (!cls) return;
+        cls.students.forEach((s, idx) => {
+          const avg = computeAverage(s, cls.formula);
+          if (avg === null) return;
+          const pool = PRESET_BANK[appState.remarksLang][getTier(avg)];
+          const pick = pool[idx % pool.length];
+          s.obs = pick.obs;
+          s.cons = pick.cons;
+        });
+        saveState();
+        renderRemarksTab();
+        renderGradesTab();
+        showToast('تم تطبيق الاقتراحات التربوية المنوعة بنجاح!', 'success');
+      });
+      document.getElementById('btn-remarks-ai-local').addEventListener('click', () => {
+        const cls = getActiveClass();
+        if (!cls) return;
+        cls.students.forEach((s, idx) => {
+          const res = generateSmartPedagogicalRemark(s, cls, appState.remarksLang, idx);
+          s.obs = res.obs;
+          s.cons = res.cons;
+        });
+        saveState();
+        renderRemarksTab();
+        renderGradesTab();
+        showToast('تم توليد التقديرات والإرشادات الذكية للفوج بنجاح!', 'success');
+      });
+      document.getElementById('btn-remarks-ai-all').addEventListener('click', () => {
+        getCurrentTermObj().classes.forEach(cls => {
+          cls.students.forEach((s, idx) => {
+            const res = generateSmartPedagogicalRemark(s, cls, appState.remarksLang, idx);
+            s.obs = res.obs;
+            s.cons = res.cons;
+          });
+        });
+        saveState();
+        renderRemarksTab();
+        renderGradesTab();
+        showToast('تم توليد التقديرات والإرشادات الذكية لجميع الأفواج!', 'success');
+      });
+
+      // Stats Controls & Print
+      document.getElementById('stats-scope').addEventListener('change', renderStatsTab);
+      document.getElementById('remedial-min').addEventListener('input', renderRemedialTable);
+      document.getElementById('remedial-max').addEventListener('input', renderRemedialTable);
+
+      document.getElementById('btn-print-stats').addEventListener('click', () => {
+        const classes = getCurrentTermObj().classes;
+        const rowsHtml = classes.map(cls => {
+          const s = computeClassStats(cls);
+          return `<tr>
+            <td style="border:1px solid #cbd5e1;padding:6px;font-weight:bold;">${escapeHtml(cls.name)}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${cls.coef}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${s.total}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;font-weight:bold;">${s.mean.toFixed(2)}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${s.passRate.toFixed(1)}%</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${s.max.toFixed(2)}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${s.min.toFixed(2)}</td>
+            ${s.buckets.map(b => `<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${b}</td>`).join('')}
+          </tr>`;
+        }).join('');
+        printHTMLContent(`
+          <div dir="rtl" style="padding:20px;font-family:Cairo,sans-serif;">
+            <div style="text-align:center;margin-bottom:16px;">
+              <div style="font-size:12px;">الجمهورية الجزائرية الديمقراطية الشعبية • وزارة التربية الوطنية</div>
+              <div style="font-size:13px;font-weight:bold;">${escapeHtml(appState.meta.wilaya)} — ${escapeHtml(appState.meta.school)}</div>
+              <h2 style="font-size:18px;font-weight:800;margin:8px 0;">التقرير الإحصائي المفصل للنتائج (${appState.activeTerm === 'T1' ? 'الفصل الأول' : appState.activeTerm === 'T2' ? 'الفصل الثاني' : 'الفصل الثالث'} — ${escapeHtml(appState.meta.year)})</h2>
+              <div style="font-size:12px;">الأستاذ(ة): ${escapeHtml(appState.meta.teacher)} | المادة: ${escapeHtml(appState.meta.subject)}</div>
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:11px;">
+              <thead>
+                <tr style="background:#f1f5f9;">
+                  <th style="border:1px solid #cbd5e1;padding:6px;">الفوج</th>
+                  <th style="border:1px solid #cbd5e1;padding:6px;">المعامل</th>
+                  <th style="border:1px solid #cbd5e1;padding:6px;">العدد</th>
+                  <th style="border:1px solid #cbd5e1;padding:6px;">المعدل</th>
+                  <th style="border:1px solid #cbd5e1;padding:6px;">النجاح</th>
+                  <th style="border:1px solid #cbd5e1;padding:6px;">أعلى</th>
+                  <th style="border:1px solid #cbd5e1;padding:6px;">أدنى</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">&lt;7</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">7-8</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">8-9</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">9-10</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">10-12</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">12-14</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">14-16</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">16-18</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">18+</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+            <h3 style="font-size:14px;font-weight:800;margin:18px 0 8px;">رادار الحالات غير المألوفة والتغييرات المفاجئة (إيجاباً وسلباً)</h3>
+            <table style="width:100%;border-collapse:collapse;font-size:11px;">
+              <thead>
+                <tr style="background:#eef2ff;">
+                  <th style="border:1px solid #cbd5e1;padding:5px;">التلميذ</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">الفوج</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">التصنيف</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">المؤشر</th>
+                  <th style="border:1px solid #cbd5e1;padding:5px;">التدخل التربوي المقترح</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${detectPedagogicalAnomalies(classes).map(a => `
+                  <tr>
+                    <td style="border:1px solid #cbd5e1;padding:5px;font-weight:bold;">${escapeHtml(a.student)}</td>
+                    <td style="border:1px solid #cbd5e1;padding:5px;">${escapeHtml(a.clsName)}</td>
+                    <td style="border:1px solid #cbd5e1;padding:5px;font-weight:bold;color:${a.type === 'positive' ? '#047857' : '#be123c'};">${a.badge}</td>
+                    <td style="border:1px solid #cbd5e1;padding:5px;">${a.metric}</td>
+                    <td style="border:1px solid #cbd5e1;padding:5px;">${a.action}</td>
+                  </tr>
+                `).join('') || '<tr><td colspan="5" style="border:1px solid #cbd5e1;padding:8px;text-align:center;">لا توجد حالات شاذة مسجلة.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        `);
+      });
+
+      document.querySelectorAll('.radar-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          radarFilter = btn.dataset.rfilter;
+          const classes = getCurrentTermObj().classes;
+          const scopeVal = document.getElementById('stats-scope').value || 'ALL';
+          renderAnomalyRadar(scopeVal === 'ALL' ? classes : classes.filter(c => c.id === scopeVal));
+        });
+      });
+
+      document.getElementById('btn-print-remedial').addEventListener('click', () => {
+        const tbodyHtml = document.getElementById('remedial-tbody').innerHTML;
+        printHTMLContent(`
+          <div dir="rtl" style="padding:20px;font-family:Cairo,sans-serif;">
+            <h2 style="text-align:center;font-size:18px;font-weight:800;margin-bottom:12px;">قائمة التلاميذ المعنيين بالاستدراك (1AS و 2AS فقط) — ${escapeHtml(appState.meta.school)}</h2>
+            <table style="width:100%;border-collapse:collapse;font-size:12px;border:1px solid #cbd5e1;">
+              <thead><tr style="background:#fef3c7;"><th>#</th><th>الفوج</th><th>اللقب والاسم</th><th>ف1</th><th>ف2</th><th>ف3</th><th>المعدل</th><th>الوضعية</th></tr></thead>
+              <tbody>${tbodyHtml}</tbody>
+            </table>
+          </div>
+        `);
+      });
+
+      // Certificates Controls
+      ['cert-class-select', 'cert-lang-mode', 'cert-min-avg', 'cert-student-select', 'sig-censor', 'sig-director', 'sig-teacher', 'sig-censor-label', 'sig-director-label', 'sig-teacher-label'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderCertificatesTab);
+        document.getElementById(id).addEventListener('change', renderCertificatesTab);
+      });
+
+      document.getElementById('btn-print-single-cert').addEventListener('click', () => {
+        const cls = getCurrentTermObj().classes.find(c => c.id === document.getElementById('cert-class-select').value);
+        const st = cls?.students[parseInt(document.getElementById('cert-student-select').value || '0', 10)];
+        if (!cls || !st) return;
+        printHTMLContent(`<div style="padding:12px;">${buildCertificateHTML(st, cls, true)}</div>`);
+      });
+
+      document.getElementById('btn-print-batch-certs').addEventListener('click', () => {
+        const cls = getCurrentTermObj().classes.find(c => c.id === document.getElementById('cert-class-select').value);
+        if (!cls) return;
+        const minAvg = parseFloat(document.getElementById('cert-min-avg').value) || 14;
+        const list = cls.students.filter(s => { const a = computeAverage(s, cls.formula); return a !== null && a >= minAvg; });
+        if (!list.length) {
+          showToast(`لا يوجد تلاميذ بمعدل ≥ ${minAvg} في هذا الفوج.`, 'warning');
+          return;
+        }
+        printHTMLContent(list.map(s => `<div class="print-page-break" style="padding:12px;">${buildCertificateHTML(s, cls, true)}</div>`).join(''));
+      });
+
+      // Settings Modal
+      document.getElementById('btn-open-settings').addEventListener('click', () => {
+        renderBrandingPreviews();
+        document.getElementById('settings-modal').classList.remove('hidden');
+      });
+      const closeSettings = () => document.getElementById('settings-modal').classList.add('hidden');
+      document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+      document.getElementById('btn-save-settings').addEventListener('click', () => {
+        appState.branding.geminiKey = document.getElementById('gemini-api-key').value.trim();
+        saveState();
+        closeSettings();
+        showToast('تم حفظ الإعدادات بنجاح.', 'success');
+      });
+      document.getElementById('btn-clear-branding').addEventListener('click', () => {
+        appState.branding.schoolLogo = '';
+        appState.branding.teacherLogo = '';
+        appState.branding.stamp = '';
+        saveState();
+        renderBrandingPreviews();
+        renderCertificatesTab();
+        showToast('تمت إزالة الشعارات والختم.', 'info');
+      });
+
+      wireImageUpload('upload-school-logo', 'schoolLogo');
+      wireImageUpload('upload-teacher-logo', 'teacherLogo');
+      wireImageUpload('upload-stamp', 'stamp');
+
+      // Initial boot: restore saved state or load rich demo data so app is immediately usable
+      const restored = loadState();
+      if (!restored || !getCurrentTermObj().classes.length) {
+        loadDemoData(true);
+      } else {
+        renderAll();
+      }
+    });
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (newWorker) {
+              newWorker.addEventListener('statechange', () => {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  if (typeof showToast === 'function') {
+                    showToast('يتوفر تحديث جديد للمنصة — أعد تحميل الصفحة لتفعيله.', 'info');
+                  }
+                }
+              });
+            }
+          });
+        }).catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

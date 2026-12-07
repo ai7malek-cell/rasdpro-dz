@@ -1,0 +1,19 @@
+{
+  "name": "رصد برو | منصة حجز ومعالجة النقاط للتعليم الثانوي الجزائري",
+  "short_name": "رصد برو",
+  "description": "منصة مجانية لحجز النقاط باليد والصوت والكاميرا، التقديرات بثلاث لغات، الإحصائيات التفصيلية، وطباعة الشهادات.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
