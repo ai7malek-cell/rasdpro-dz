@@ -234,7 +234,7 @@
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-slate-500 font-bold mb-1">مديرية التربية</label>
-                <input type="text" id="meta-wilaya" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-slate-800 focus:border-blue-500 focus:outline-none" />
+                <input type="text" id="meta-wilaya" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-slate-800 focus:border-blue-500 focus:outline-none" placeholder="مديرية التربية لولاية ..." />
               </div>
               <div>
                 <label class="block text-slate-500 font-bold mb-1">السنة الدراسية</label>
@@ -322,7 +322,7 @@
         </div>
         <div class="bg-indigo-900/60 rounded-xl p-3 text-xs text-indigo-100 flex items-center justify-between">
           <span id="voice-transcript">النص المسموع سيظهر هنا...</span>
-          <span class="text-indigo-300" id="voice-hint">قل "التالي" للتجاوز أو "تراجع" للعودة</span>
+          <span class="text-indigo-300" id="voice-hint">قل "التالي" للتجاوز أو "تراجع" لإلغاء آخر نقطة</span>
         </div>
       </div>
 
@@ -380,7 +380,7 @@
                 </button>
               </div>
               <div id="ocr-progress-bar" class="hidden text-xs font-bold text-blue-700 bg-blue-50 px-3 py-2 rounded-lg">جاري تحليل الصورة...</div>
-              <label class="block text-xs font-bold text-slate-600">النقاط المستخرجة (نقطة في كل سطر — يمكنك التعديل قبل الاعتماد):</label>
+              <label class="block text-xs font-bold text-slate-600">النقاط المستخرجة (نقطة في كل سطر بالترتيب — اترك سطرًا فارغًا أو «-» مكان النقطة الناقصة حتى لا تنزاح النقاط):</label>
               <textarea id="ocr-extracted-text" rows="5" class="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-mono focus:border-blue-500 focus:outline-none" placeholder="مثال:&#10;14.5&#10;12&#10;16.25"></textarea>
             </div>
             <button type="button" id="btn-apply-ocr" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">
@@ -750,6 +750,20 @@
   <!-- Printable Hidden Container -->
   <div id="print-area" class="hidden"></div>
 
+  <!-- Generic Confirm Modal (protects real data from accidental overwrite) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-5 space-y-3">
+        <h3 class="text-base font-extrabold text-slate-800">تأكيد قبل الاستبدال</h3>
+        <p id="confirm-message" class="text-sm text-slate-600 leading-relaxed"></p>
+      </div>
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button type="button" id="btn-confirm-cancel" class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-extrabold transition">إلغاء</button>
+        <button type="button" id="btn-confirm-ok" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition">نعم، استبدل</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings & Branding Modal -->
   <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
@@ -971,9 +985,9 @@
       activeClassId: null,
       remarksLang: 'ar',
       meta: {
-        teacher: 'أ. عيسات عبد المالك',
-        school: 'ثانوية الطيب العقبي (بوقرة)',
-        wilaya: 'مديرية التربية لولاية البليدة',
+        teacher: '',
+        school: '',
+        wilaya: '',
         year: '2026-2027',
         subject: 'اللغة الإنجليزية'
       },
@@ -990,12 +1004,23 @@
       }
     };
 
+    let saveFailureWarned = false;
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        return true;
       } catch (e) {
-        // Storage quota or restricted sandbox: keep in-memory state seamlessly
+        // Never fail silently: the teacher must know work is NOT saved.
+        if (!saveFailureWarned) {
+          saveFailureWarned = true;
+          try { showToast('تنبيه: تعذّر الحفظ في المتصفح (مساحة ممتلئة غالبًا بسبب الشعارات). صدّر نسخة احتياطية الآن!', 'error'); } catch (_) {}
+        }
+        return false;
       }
+    }
+
+    function hasAnyData() {
+      return Object.values(appState.terms || {}).some(t => t && Array.isArray(t.classes) && t.classes.length > 0);
     }
 
     function loadState() {
@@ -1065,68 +1090,68 @@
     }
 
     // =========================================================================
-    // 4. DEMO DATA GENERATOR (3 TERMS, 4 REALISTIC ALGERIAN CLASSES)
+    // 4. DEMO DATA GENERATOR (3 TERMS, 4 CLASSES — ALL NAMES/IDS ARE FICTIONAL PLACEHOLDERS)
     // =========================================================================
     function loadDemoData(silent = false) {
       const demoClassesTemplate = [
         {
-          id: '3112003',
+          id: 'DEMO-1AS',
           name: 'أولى ثانوي جذع مشترك علوم وتكنولوجيا 3',
           subject: 'اللغة الإنجليزية',
           subjectCode: '08',
-          schoolCode: '09223002',
+          schoolCode: '00000000',
           students: [
-            ['1001009220010100', 'بن علي', 'ياسين', '2011-03-14', 'M'],
-            ['1101109220020200', 'بوزيد', 'سيرين', '2011-07-22', 'F'],
-            ['1001109220030300', 'منصوري', 'أيوب', '2011-01-19', 'M'],
-            ['1101109220040400', 'حداد', 'مريم', '2011-11-05', 'F'],
-            ['1001009220050500', 'قاسمي', 'أمين', '2010-09-12', 'M'],
-            ['1101109220060600', 'شريف', 'رميساء', '2011-05-28', 'F'],
-            ['1001109220070700', 'زروقي', 'إسلام', '2011-08-03', 'M'],
-            ['1101109220080800', 'بلقاسم', 'نهال', '2011-04-17', 'F']
+            ['DEMO-001', 'تجريبي', 'تلميذ 1', '2010-01-01', 'M'],
+            ['DEMO-002', 'تجريبي', 'تلميذة 2', '2010-01-01', 'F'],
+            ['DEMO-003', 'تجريبي', 'تلميذ 3', '2010-01-01', 'M'],
+            ['DEMO-004', 'تجريبي', 'تلميذة 4', '2010-01-01', 'F'],
+            ['DEMO-005', 'تجريبي', 'تلميذ 5', '2010-01-01', 'M'],
+            ['DEMO-006', 'تجريبي', 'تلميذة 6', '2010-01-01', 'F'],
+            ['DEMO-007', 'تجريبي', 'تلميذ 7', '2010-01-01', 'M'],
+            ['DEMO-008', 'تجريبي', 'تلميذة 8', '2010-01-01', 'F']
           ]
         },
         {
-          id: '3221002',
+          id: 'DEMO-2AS-A',
           name: 'ثانية ثانوي آداب وفلسفة 2',
           subject: 'اللغة الإنجليزية',
           subjectCode: '06',
-          schoolCode: '09223002',
+          schoolCode: '00000000',
           students: [
-            ['1100909220110100', 'رحماني', 'كوثر', '2010-02-11', 'F'],
-            ['1000909220120200', 'سليماني', 'محمد', '2009-12-08', 'M'],
-            ['1101009220130300', 'براهيمي', 'آية', '2010-06-25', 'F'],
-            ['1000909220140400', 'عمراني', 'حسام', '2009-10-03', 'M'],
-            ['1101009220150500', 'مرابط', 'ملاك', '2010-08-19', 'F'],
-            ['1000909220160600', 'تومي', 'أسامة', '2009-05-14', 'M']
+            ['DEMO-009', 'تجريبي', 'تلميذة 9', '2010-01-01', 'F'],
+            ['DEMO-010', 'تجريبي', 'تلميذ 10', '2010-01-01', 'M'],
+            ['DEMO-011', 'تجريبي', 'تلميذة 11', '2010-01-01', 'F'],
+            ['DEMO-012', 'تجريبي', 'تلميذ 12', '2010-01-01', 'M'],
+            ['DEMO-013', 'تجريبي', 'تلميذة 13', '2010-01-01', 'F'],
+            ['DEMO-014', 'تجريبي', 'تلميذ 14', '2010-01-01', 'M']
           ]
         },
         {
-          id: '3223002',
+          id: 'DEMO-2AS-B',
           name: 'ثانية ثانوي علوم تجريبية 2',
           subject: 'اللغة الإنجليزية',
           subjectCode: '08',
-          schoolCode: '09223002',
+          schoolCode: '00000000',
           students: [
-            ['1101009220210100', 'سعيدي', 'نور الهدى', '2010-09-30', 'F'],
-            ['1001009220220200', 'خليفي', 'عبد الحق', '2010-04-14', 'M'],
-            ['1101009220230300', 'دحماني', 'أماني', '2010-07-09', 'F'],
-            ['1001009220240400', 'مهدي', 'ريان', '2010-11-21', 'M'],
-            ['1101009220250500', 'لعربي', 'هديل', '2010-01-27', 'F'],
-            ['1000909220260600', 'بركات', 'أنس', '2009-08-15', 'M']
+            ['DEMO-015', 'تجريبي', 'تلميذة 15', '2010-01-01', 'F'],
+            ['DEMO-016', 'تجريبي', 'تلميذ 16', '2010-01-01', 'M'],
+            ['DEMO-017', 'تجريبي', 'تلميذة 17', '2010-01-01', 'F'],
+            ['DEMO-018', 'تجريبي', 'تلميذ 18', '2010-01-01', 'M'],
+            ['DEMO-019', 'تجريبي', 'تلميذة 19', '2010-01-01', 'F'],
+            ['DEMO-020', 'تجريبي', 'تلميذ 20', '2010-01-01', 'M']
           ]
         },
         {
-          id: '3323001',
+          id: 'DEMO-3AS',
           name: 'ثالثة ثانوي علوم تجريبية 1',
           subject: 'اللغة الإنجليزية',
           subjectCode: '08',
-          schoolCode: '09223002',
+          schoolCode: '00000000',
           students: [
-            ['1100809220310100', 'بن يوسف', 'إيناس', '2009-03-04', 'F'],
-            ['1000809220320200', 'كريمي', 'وائل', '2009-06-18', 'M'],
-            ['1100809220330300', 'طاهري', 'لينا', '2009-10-22', 'F'],
-            ['1000809220340400', 'نوري', 'أكرم', '2009-01-11', 'M']
+            ['DEMO-021', 'تجريبي', 'تلميذة 21', '2010-01-01', 'F'],
+            ['DEMO-022', 'تجريبي', 'تلميذ 22', '2010-01-01', 'M'],
+            ['DEMO-023', 'تجريبي', 'تلميذة 23', '2010-01-01', 'F'],
+            ['DEMO-024', 'تجريبي', 'تلميذ 24', '2010-01-01', 'M']
           ]
         }
       ];
@@ -1147,7 +1172,7 @@
       ['T1', 'T2', 'T3'].forEach((termKey, tIdx) => {
         const termCode = `2026${tIdx + 1}`;
         appState.terms[termKey] = {
-          originalFileName: `عيسات عبد المالك-${termKey === 'T1' ? 'الفصل الأول' : termKey === 'T2' ? 'الفصل الثاني' : 'الفصل الثالث'}.xlsx`,
+          originalFileName: `بيانات-تجريبية-${termKey === 'T1' ? 'الفصل الأول' : termKey === 'T2' ? 'الفصل الثاني' : 'الفصل الثالث'}.xlsx`,
           classes: demoClassesTemplate.map(tpl => {
             const { level, stream } = detectLevelAndStream(tpl.name);
             const subjKey = normalizeSubjectKey(tpl.subject);
@@ -1198,14 +1223,26 @@
     // =========================================================================
     // 5. EXCEL (.XLSX) PARSER & DIGITIZATION-COMPATIBLE EXPORTER
     // =========================================================================
-    function parseExcelFile(file) {
+    async function parseExcelFile(file) {
+      // Determine target term first and protect existing real data.
+      const nameForTerm = file.name.replace(/\.(xlsx|xls)$/i, '');
+      let targetTerm = appState.activeTerm;
+      if (nameForTerm.includes('الثاني')) targetTerm = 'T2';
+      else if (nameForTerm.includes('الثالث')) targetTerm = 'T3';
+      else if (nameForTerm.includes('الأول') || nameForTerm.includes('الاول')) targetTerm = 'T1';
+      const existingCount = appState.terms[targetTerm]?.classes?.length || 0;
+      if (existingCount > 0) {
+        const termName = targetTerm === 'T1' ? 'الفصل الأول' : targetTerm === 'T2' ? 'الفصل الثاني' : 'الفصل الثالث';
+        const ok = await confirmAction(`يوجد ${existingCount} فوج محفوظ في ${termName}. استيراد هذا الملف سيستبدلها نهائيًا. هل تصدّر نسخة احتياطية أولًا أم تتابع الاستبدال؟`);
+        if (!ok) { showToast('أُلغي الاستيراد، بياناتك كما هي.', 'info'); return; }
+      }
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
           const data = new Uint8Array(e.target.result);
-          const wb = XLSX.read(data, { type: 'array' });
+          const wb = XLSX.read(data, { type: 'array', cellDates: true });
 
-          // Extract teacher name from filename (e.g. "عيسات عبد المالك-الفصل الأول.xlsx")
+          // Extract teacher name from filename (e.g. "اسم الأستاذ-الفصل الأول.xlsx")
           const cleanName = file.name.replace(/\.(xlsx|xls)$/i, '');
           const namePart = cleanName.split('-')[0]?.trim();
           if (namePart && namePart.length > 2) {
@@ -1218,6 +1255,7 @@
           else if (cleanName.includes('الأول') || cleanName.includes('الاول')) appState.activeTerm = 'T1';
 
           const parsedClasses = [];
+          let invalidGrades = 0;
 
           wb.SheetNames.forEach(sheetName => {
             if (sheetName.toLowerCase() === 'worksheet') return;
@@ -1256,7 +1294,7 @@
             const students = [];
             for (let r = 8; r < rows.length; r++) {
               const row = rows[r];
-              const matricule = String(row[0] ?? '').trim();
+              const matricule = typeof row[0] === 'number' ? String(Math.round(row[0])) : String(row[0] ?? '').trim();
               const lastName = String(row[1] ?? '').trim();
               const firstName = String(row[2] ?? '').trim();
               if (!matricule && !lastName && !firstName) continue;
@@ -1264,14 +1302,19 @@
               const parseNum = (v) => {
                 if (v === '' || v === null || v === undefined) return '';
                 const n = parseFloat(String(v).replace(',', '.'));
-                return isNaN(n) ? '' : n;
+                if (isNaN(n) || n < 0 || n > 20) { invalidGrades++; return ''; }
+                return n;
               };
+              const birthRaw = row[3];
+              const birthDate = birthRaw instanceof Date
+                ? birthRaw.toISOString().slice(0, 10)
+                : String(birthRaw ?? '').trim();
 
               students.push({
                 matricule,
                 lastName,
                 firstName,
-                birthDate: String(row[3] ?? '').trim(),
+                birthDate,
                 gender: detectGenderFromMatricule(matricule, firstName),
                 cc: parseNum(row[4]),
                 oral: parseNum(row[5]),
@@ -1315,6 +1358,7 @@
           renderAll();
           document.getElementById('upload-status-text').textContent = `تم استيراد: ${file.name} (${parsedClasses.length} أفواج)`;
           showToast(`تم استخراج ${parsedClasses.length} أفواج و${parsedClasses.reduce((a, c) => a + c.students.length, 0)} تلميذاً بنجاح!`, 'success');
+          if (invalidGrades > 0) showToast(`تنبيه: ${invalidGrades} نقطة خارج المجال 0–20 تُركت فارغة للمراجعة.`, 'warning');
         } catch (err) {
           showToast('حدث خطأ أثناء قراءة ملف الإكسل. تأكد أنه بصيغة .xlsx صالحة.', 'error');
         }
@@ -1614,15 +1658,15 @@
           <div class="rounded-xl border border-slate-200 p-4 hover:border-blue-400 transition bg-slate-50/50 flex flex-col justify-between gap-3">
             <div>
               <div class="flex items-center justify-between gap-2 mb-1">
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-blue-100 text-blue-800">${cls.level} • ${cls.stream}</span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-blue-100 text-blue-800">${escapeHtml(cls.level)} • ${escapeHtml(cls.stream)}</span>
                 <span class="text-[11px] font-bold text-slate-500">المعامل: <strong class="text-slate-800">${cls.coef}</strong></span>
               </div>
-              <h4 class="font-extrabold text-sm text-slate-800 leading-snug">${cls.name}</h4>
+              <h4 class="font-extrabold text-sm text-slate-800 leading-snug">${escapeHtml(cls.name)}</h4>
               <p class="text-[11px] text-slate-500 mt-1">${cls.formula.label}</p>
             </div>
             <div class="flex items-center justify-between pt-2 border-t border-slate-200/70 text-xs">
               <span class="text-slate-600 font-bold">${cls.students.length} تلميذ | المعدل: <strong class="text-blue-700">${clsAvg}</strong> (${passRate}%)</span>
-              <button type="button" data-open-class="${cls.id}" class="open-class-btn text-blue-600 hover:text-blue-800 font-extrabold">فتح الحجز ←</button>
+              <button type="button" data-open-class="${escapeHtml(cls.id)}" class="open-class-btn text-blue-600 hover:text-blue-800 font-extrabold">فتح الحجز ←</button>
             </div>
           </div>
         `;
@@ -1653,7 +1697,7 @@
       const activeClass = getActiveClass();
       pills.innerHTML = classes.map(cls => {
         const active = cls.id === activeClass.id;
-        return `<button type="button" data-cid="${cls.id}" class="cls-pill px-3 py-1.5 rounded-xl text-xs font-bold transition ${active ? 'bg-blue-600 text-white shadow' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">${cls.name}</button>`;
+        return `<button type="button" data-cid="${escapeHtml(cls.id)}" class="cls-pill px-3 py-1.5 rounded-xl text-xs font-bold transition ${active ? 'bg-blue-600 text-white shadow' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">${escapeHtml(cls.name)}</button>`;
       }).join('');
 
       pills.querySelectorAll('.cls-pill').forEach(btn => {
@@ -1669,8 +1713,8 @@
 
       banner.innerHTML = `
         <div class="flex flex-wrap items-center gap-3">
-          <span class="font-extrabold text-slate-800">${activeClass.name}</span>
-          <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">المادة: ${activeClass.subject}</span>
+          <span class="font-extrabold text-slate-800">${escapeHtml(activeClass.name)}</span>
+          <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">المادة: ${escapeHtml(activeClass.subject)}</span>
           <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">المعامل: ${activeClass.coef}</span>
           <span class="text-slate-600">${activeClass.formula.label}</span>
         </div>
@@ -1699,22 +1743,22 @@
           <tr class="hover:bg-slate-50/80 ${st.absent ? 'opacity-60 bg-slate-50' : ''}">
             <td class="py-2 px-3 text-center font-bold text-slate-400">${idx + 1}</td>
             <td class="py-2 px-3">
-              <div class="font-extrabold text-slate-800">${st.lastName} ${st.firstName}</div>
-              <div class="text-[10px] text-slate-400 font-mono">${st.matricule}</div>
+              <div class="font-extrabold text-slate-800">${escapeHtml(st.lastName)} ${escapeHtml(st.firstName)}</div>
+              <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(st.matricule)}</div>
             </td>
             <td class="py-2 px-2 text-center">${genderBtn}</td>
             <td class="py-2 px-2 text-center">
-              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="cc" value="${st.cc}" ${st.absent ? 'disabled' : ''} class="grade-input" />
+              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="cc" value="${escapeHtml(st.cc)}" ${st.absent ? 'disabled' : ''} class="grade-input" />
             </td>
             ${activeClass.formula.hasOral ? `
             <td class="py-2 px-2 text-center">
-              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="oral" value="${st.oral}" ${st.absent ? 'disabled' : ''} class="grade-input" />
+              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="oral" value="${escapeHtml(st.oral)}" ${st.absent ? 'disabled' : ''} class="grade-input" />
             </td>` : ''}
             <td class="py-2 px-2 text-center">
-              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="test" value="${st.test}" ${st.absent ? 'disabled' : ''} class="grade-input" />
+              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="test" value="${escapeHtml(st.test)}" ${st.absent ? 'disabled' : ''} class="grade-input" />
             </td>
             <td class="py-2 px-2 text-center">
-              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="exam" value="${st.exam}" ${st.absent ? 'disabled' : ''} class="grade-input" />
+              <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="exam" value="${escapeHtml(st.exam)}" ${st.absent ? 'disabled' : ''} class="grade-input" />
             </td>
             <td class="py-2 px-2 text-center bg-blue-50/40" id="avg-cell-${idx}">${avgBadge}</td>
             <td class="py-2 px-2 text-center">
@@ -1821,7 +1865,7 @@
       const activeClass = getActiveClass();
       pills.innerHTML = classes.map(cls => {
         const active = cls.id === activeClass.id;
-        return `<button type="button" data-rcid="${cls.id}" class="rcls-pill px-3 py-1 rounded-lg text-xs font-bold transition ${active ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">${cls.name}</button>`;
+        return `<button type="button" data-rcid="${escapeHtml(cls.id)}" class="rcls-pill px-3 py-1 rounded-lg text-xs font-bold transition ${active ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">${escapeHtml(cls.name)}</button>`;
       }).join('');
 
       pills.querySelectorAll('.rcls-pill').forEach(btn => {
@@ -1838,7 +1882,7 @@
         return `
           <tr class="hover:bg-slate-50">
             <td class="py-2.5 px-3 text-center text-slate-400 font-bold">${idx + 1}</td>
-            <td class="py-2.5 px-3 font-extrabold text-slate-800">${st.lastName} ${st.firstName}</td>
+            <td class="py-2.5 px-3 font-extrabold text-slate-800">${escapeHtml(st.lastName)} ${escapeHtml(st.firstName)}</td>
             <td class="py-2.5 px-2 text-center font-extrabold ${avg !== null && avg >= 10 ? 'text-emerald-700' : 'text-rose-700'}">${avg !== null ? avg.toFixed(2) : '--'}</td>
             <td class="py-2.5 px-2">
               <input type="text" dir="${dirAttr}" data-ridx="${idx}" data-rfield="obs" value="${escapeHtml(st.obs)}" class="rem-edit w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-500 focus:outline-none" />
@@ -2083,10 +2127,10 @@
           <div class="rounded-xl border ${isPos ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-200 bg-rose-50/40'} p-3.5 flex flex-col gap-1.5 text-xs">
             <div class="flex items-center justify-between gap-2">
               <span class="font-extrabold ${isPos ? 'text-emerald-900' : 'text-rose-900'}">${escapeHtml(a.student)} <span class="font-normal text-slate-500">(${escapeHtml(a.clsName)})</span></span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isPos ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${a.badge}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isPos ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${escapeHtml(a.badge)}</span>
             </div>
-            <div class="font-bold ${isPos ? 'text-emerald-800' : 'text-rose-800'}">${a.metric}</div>
-            <div class="text-slate-600 leading-relaxed">${a.action}</div>
+            <div class="font-bold ${isPos ? 'text-emerald-800' : 'text-rose-800'}">${escapeHtml(a.metric)}</div>
+            <div class="text-slate-600 leading-relaxed">${escapeHtml(a.action)}</div>
           </div>
         `;
       }).join('');
@@ -2098,7 +2142,7 @@
       const prevScope = scopeSel.value || 'ALL';
 
       scopeSel.innerHTML = `<option value="ALL">جميع الأفواج (${classes.length})</option>` +
-        classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        classes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
       if ([...scopeSel.options].some(o => o.value === prevScope)) scopeSel.value = prevScope;
 
       const selectedClasses = scopeSel.value === 'ALL' ? classes : classes.filter(c => c.id === scopeSel.value);
@@ -2240,7 +2284,7 @@
         const s = computeClassStats(cls);
         return `
           <tr class="hover:bg-slate-50">
-            <td class="py-2.5 px-3 font-extrabold text-slate-800">${cls.name}</td>
+            <td class="py-2.5 px-3 font-extrabold text-slate-800">${escapeHtml(cls.name)}</td>
             <td class="py-2.5 px-2 text-center font-bold">${cls.coef}</td>
             <td class="py-2.5 px-2 text-center">${s.total}</td>
             <td class="py-2.5 px-2 text-center font-extrabold text-blue-700">${s.mean.toFixed(2)}</td>
@@ -2291,8 +2335,8 @@
       tbody.innerHTML = rows.map((r, i) => `
         <tr class="hover:bg-amber-50/40">
           <td class="py-2 px-3 font-bold text-slate-400">${i + 1}</td>
-          <td class="py-2 px-3 font-bold text-slate-700">${r.clsName}</td>
-          <td class="py-2 px-3 font-extrabold text-slate-900">${r.st.lastName} ${r.st.firstName}</td>
+          <td class="py-2 px-3 font-bold text-slate-700">${escapeHtml(r.clsName)}</td>
+          <td class="py-2 px-3 font-extrabold text-slate-900">${escapeHtml(r.st.lastName)} ${escapeHtml(r.st.firstName)}</td>
           <td class="py-2 px-2 text-center">${r.a1 !== null ? r.a1.toFixed(2) : '--'}</td>
           <td class="py-2 px-2 text-center">${r.a2 !== null ? r.a2.toFixed(2) : '--'}</td>
           <td class="py-2 px-2 text-center">${r.a3 !== null ? r.a3.toFixed(2) : '--'}</td>
@@ -2324,7 +2368,7 @@
       'سليماني': 'Slimani', 'براهيمي': 'Brahimi', 'عمراني': 'Amrani', 'مرابط': 'Merabet',
       'تومي': 'Toumi', 'سعيدي': 'Saidi', 'خليفي': 'Khelifi', 'دحماني': 'Dahmani',
       'لعربي': 'Larbi', 'بركات': 'Barakat', 'كريمي': 'Karimi', 'طاهري': 'Tahri', 'نوري': 'Nouri',
-      'عيسات': 'Aissat', 'المالك': 'Malek', 'الكريم': 'Krim', 'اللطيف': 'Latif', 'الفتاح': 'Fetah',
+      'المالك': 'Malek', 'الكريم': 'Krim', 'اللطيف': 'Latif', 'الفتاح': 'Fetah',
       'الوهاب': 'Ouahab', 'الله': 'Allah', 'الدين': 'Eddine', 'شمس': 'Chams', 'فخر': 'Fakhr'
     };
 
@@ -2583,14 +2627,14 @@
       }
 
       const prevCls = clsSel.value || classes[0].id;
-      clsSel.innerHTML = classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      clsSel.innerHTML = classes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
       if ([...clsSel.options].some(o => o.value === prevCls)) clsSel.value = prevCls;
 
       const cls = classes.find(c => c.id === clsSel.value) || classes[0];
       const prevSt = stSel.value;
       stSel.innerHTML = cls.students.map((s, i) => {
         const a = computeAverage(s, cls.formula);
-        return `<option value="${i}">${s.lastName} ${s.firstName} (${a !== null ? a.toFixed(2) : '--'})</option>`;
+        return `<option value="${i}">${escapeHtml(s.lastName)} ${escapeHtml(s.firstName)} (${a !== null ? a.toFixed(2) : '--'})</option>`;
       }).join('');
       if (prevSt && [...stSel.options].some(o => o.value === prevSt)) stSel.value = prevSt;
 
@@ -2641,30 +2685,50 @@
     // =========================================================================
     let speechRec = null;
     let voiceIdx = 0;
+    let voiceUndoStack = [];
 
     function parseSpokenNumber(text) {
-      const t = text.trim().replace(',', '.');
+      const norm = (x) => ' ' + String(x || '').toLowerCase()
+        .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+        .replace(/[،,]/g, '.').replace(/\s+/g, ' ').trim() + ' ';
+      const arMap = {
+        'صفر': 0, 'واحد': 1, 'اثنان': 2, 'اثنين': 2, 'ثلاثه': 3, 'اربعه': 4, 'خمسه': 5,
+        'سته': 6, 'سبعه': 7, 'ثمانيه': 8, 'تسعه': 9, 'عشره': 10,
+        'احد عشر': 11, 'احدي عشر': 11, 'اثنا عشر': 12, 'اثني عشر': 12,
+        'ثلاثه عشر': 13, 'اربعه عشر': 14, 'خمسه عشر': 15, 'سته عشر': 16,
+        'سبعه عشر': 17, 'ثمانيه عشر': 18, 'تسعه عشر': 19, 'عشرون': 20, 'عشرين': 20
+      };
+      // Longest keys first so «خمسه عشر» (15) wins over «خمسه» (5).
+      const keys = Object.keys(arMap).sort((a, b) => b.length - a.length);
+      const parseWords = (t) => {
+        let frac = 0;
+        if (t.includes('وثلاثه ارباع')) frac = 0.75;
+        else if (t.includes('ونصف') || t.includes('و نصف')) frac = 0.5;
+        else if (t.includes('وربع') || t.includes('و ربع')) frac = 0.25;
+        for (const k of keys) {
+          if (t.includes(' ' + k + ' ') || t.includes(' ' + k + 'و')) return arMap[k] + frac;
+        }
+        return null;
+      };
+      const t = norm(text);
+      // Spoken decimal: «اربعه عشر فاصلة خمسه» = 14.5
+      const decSplit = t.split(/فاصله|نقطه/);
+      if (decSplit.length > 1) {
+        const whole = parseWords(norm(decSplit[0])) ?? (() => { const m = decSplit[0].match(/\d+/); return m ? parseInt(m[0], 10) : null; })();
+        const fracPart = parseWords(norm(decSplit[1])) ?? (() => { const m = decSplit[1].match(/\d+/); return m ? parseInt(m[0], 10) : null; })();
+        if (whole !== null && fracPart !== null) {
+          const v = whole + (fracPart >= 10 ? fracPart / 100 : fracPart / 10);
+          return v >= 0 && v <= 20 ? Math.round(v * 100) / 100 : null;
+        }
+        return null;
+      }
       const numMatch = t.match(/\d+(\.\d+)?/);
       if (numMatch) {
         const n = parseFloat(numMatch[0]);
-        if (n >= 0 && n <= 20) return n;
+        return n >= 0 && n <= 20 ? n : null;
       }
-      const arMap = {
-        'صفر': 0, 'واحد': 1, 'اثنان': 2, 'اثنين': 2, 'ثلاثة': 3, 'أربعة': 4, 'اربعة': 4,
-        'خمسة': 5, 'ستة': 6, 'سبعة': 7, 'ثمانية': 8, 'تسعة': 9, 'عشرة': 10,
-        'احدى عشر': 11, 'أحد عشر': 11, 'اثنا عشر': 12, 'ثلاثة عشر': 13, 'أربعة عشر': 14,
-        'خمسة عشر': 15, 'ستة عشر': 16, 'سبعة عشر': 17, 'ثمانية عشر': 18, 'تسعة عشر': 19, 'عشرون': 20, 'عشرين': 20
-      };
-      let base = null;
-      for (const [k, v] of Object.entries(arMap)) {
-        if (t.includes(k)) { base = v; break; }
-      }
-      if (base !== null) {
-        if (t.includes('ونصف') || t.includes('ونص')) base += 0.5;
-        else if (t.includes('وربع')) base += 0.25;
-        return Math.min(20, base);
-      }
-      return null;
+      const v = parseWords(t);
+      return v !== null && v >= 0 && v <= 20 ? v : null;
     }
 
     function updateVoiceTargetDisplay() {
@@ -2691,26 +2755,30 @@
 
       try {
         // Optional Free Gemini Vision API if user provided key
-        if (appState.branding.geminiKey && appState.branding.geminiKey.trim().startsWith('AIza')) {
+        if (appState.branding.geminiKey && appState.branding.geminiKey.trim()) {
           progressEl.textContent = 'جاري القراءة بدقة عالية عبر Gemini Vision المجاني...';
           const base64 = ocrImageDataUrl.split(',')[1];
-          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(appState.branding.geminiKey.trim())}`, {
+          const mimeType = (ocrImageDataUrl.match(/^data:([^;]+);/) || [])[1] || 'image/jpeg';
+          const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': appState.branding.geminiKey.trim() },
             body: JSON.stringify({
               contents: [{
                 parts: [
                   { text: 'Extract all student grades (numbers between 0 and 20, e.g. 14.5 or 12) in vertical order from this grade sheet image. Return ONLY one number per line, nothing else.' },
-                  { inline_data: { mime_type: 'image/jpeg', data: base64 } }
+                  { inline_data: { mime_type: mimeType, data: base64 } }
                 ]
               }]
             })
           });
+          if (!resp.ok) throw new Error('Gemini HTTP ' + resp.status);
           const data = await resp.json();
           const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
           const nums = txt.match(/\b(?:20(?:\.0+)?|[01]?\d(?:[.,]\d{1,2})?)\b/g) || [];
           document.getElementById('ocr-extracted-text').value = nums.map(n => n.replace(',', '.')).join('\n');
-          progressEl.textContent = `تم استخراج ${nums.length} نقطة عبر Gemini Vision بنجاح! راجعها ثم اضغط اعتماد.`;
+          progressEl.textContent = nums.length
+            ? `تم استخراج ${nums.length} نقطة عبر Gemini Vision. قارن العدد بعدد التلاميذ وراجعها ثم اضغط اعتماد.`
+            : 'لم يجد Gemini أي نقطة في الصورة. جرّب صورة أوضح أو اكتب النقاط يدويًا.';
           return;
         }
 
@@ -2735,7 +2803,20 @@
     // 13. HELPERS & EVENT WIRING
     // =========================================================================
     function escapeHtml(str) {
-      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    let confirmResolver = null;
+    function confirmAction(message) {
+      return new Promise((resolve) => {
+        confirmResolver = resolve;
+        document.getElementById('confirm-message').textContent = message;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      });
+    }
+    function resolveConfirm(value) {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      if (confirmResolver) { confirmResolver(value); confirmResolver = null; }
     }
 
     function switchTab(tabId) {
@@ -2821,12 +2902,19 @@
       });
 
       // Demo Data & Export Excel
-      document.getElementById('btn-load-demo').addEventListener('click', () => loadDemoData(false));
+      document.getElementById('btn-load-demo').addEventListener('click', async () => {
+        if (hasAnyData() && !(await confirmAction('البيانات التجريبية ستستبدل كل الأفواج المحفوظة في الفصول الثلاثة نهائيًا. هل تتابع؟'))) return;
+        loadDemoData(false);
+      });
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => resolveConfirm(true));
+      document.getElementById('btn-confirm-cancel').addEventListener('click', () => resolveConfirm(false));
       document.getElementById('btn-export-xlsx').addEventListener('click', exportToExcel);
 
       // Backup & Restore JSON
       document.getElementById('btn-backup-json').addEventListener('click', () => {
-        const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+        const backup = JSON.parse(JSON.stringify(appState));
+        if (backup.branding) delete backup.branding.geminiKey; // never export the API key
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = `RasdPro_Backup_${appState.meta.year || '2026'}.json`;
@@ -2837,15 +2925,21 @@
         const file = e.target.files?.[0];
         if (!file) return;
         const r = new FileReader();
-        r.onload = (ev) => {
+        r.onload = async (ev) => {
           try {
             const parsed = JSON.parse(ev.target.result);
-            if (parsed && parsed.terms) {
-              appState = { ...appState, ...parsed };
-              saveState();
-              renderAll();
-              showToast('تم استرجاع النسخة الاحتياطية بنجاح!', 'success');
-            }
+            const valid = parsed && parsed.terms && ['T1', 'T2', 'T3'].every(k => parsed.terms[k] && Array.isArray(parsed.terms[k].classes));
+            if (!valid) { showToast('ملف النسخة الاحتياطية غير صالح.', 'error'); return; }
+            if (hasAnyData() && !(await confirmAction('استرجاع النسخة الاحتياطية سيستبدل كل بياناتك الحالية. هل تتابع؟'))) return;
+            const currentKey = appState.branding?.geminiKey || '';
+            appState = {
+              ...appState, ...parsed,
+              meta: { ...appState.meta, ...(parsed.meta || {}) },
+              branding: { ...appState.branding, ...(parsed.branding || {}), geminiKey: currentKey }
+            };
+            saveState();
+            renderAll();
+            showToast('تم استرجاع النسخة الاحتياطية بنجاح!', 'success');
           } catch { showToast('ملف النسخة الاحتياطية غير صالح.', 'error'); }
         };
         r.readAsText(file);
@@ -2894,13 +2988,23 @@
             return;
           }
           if (last.includes('تراجع') || last.toLowerCase().includes('back')) {
-            voiceIdx = Math.max(0, voiceIdx - 1);
+            const undo = voiceUndoStack.pop();
+            if (undo && cls.students[undo.idx]) {
+              cls.students[undo.idx][undo.col] = undo.prev;
+              voiceIdx = undo.idx;
+              saveState();
+              renderGradesTab();
+              showToast('أُلغيت آخر نقطة صوتية.', 'info');
+            } else {
+              voiceIdx = Math.max(0, voiceIdx - 1);
+            }
             updateVoiceTargetDisplay();
             return;
           }
           const num = parseSpokenNumber(last);
           if (num !== null && cls.students[voiceIdx]) {
             const col = document.getElementById('voice-column').value;
+            voiceUndoStack.push({ idx: voiceIdx, col, prev: cls.students[voiceIdx][col] });
             cls.students[voiceIdx][col] = num;
             saveState();
             voiceIdx = Math.min(cls.students.length - 1, voiceIdx + 1);
@@ -2908,6 +3012,12 @@
             renderGradesTab();
           }
         };
+        const resetVoiceButtons = () => {
+          document.getElementById('btn-start-voice').classList.remove('hidden');
+          document.getElementById('btn-stop-voice').classList.add('hidden');
+        };
+        speechRec.onend = resetVoiceButtons;
+        speechRec.onerror = () => { resetVoiceButtons(); showToast('توقف التعرف الصوتي. اضغط بدء الاستماع من جديد.', 'warning'); };
         speechRec.start();
         document.getElementById('btn-start-voice').classList.add('hidden');
         document.getElementById('btn-stop-voice').classList.remove('hidden');
@@ -2970,22 +3080,32 @@
         showToast('تم التقاط الصورة! اضغط "قراءة النقاط الآن".', 'success');
       });
       document.getElementById('btn-run-ocr').addEventListener('click', runImageOCR);
-      document.getElementById('btn-apply-ocr').addEventListener('click', () => {
+      document.getElementById('btn-apply-ocr').addEventListener('click', async () => {
         const cls = getActiveClass();
         if (!cls) return;
         const col = document.getElementById('ocr-target-col').value;
-        const lines = document.getElementById('ocr-extracted-text').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        let applied = 0;
+        // Keep empty lines: they are placeholders, so grades never shift.
+        const lines = document.getElementById('ocr-extracted-text').value.replace(/\r/g, '').split('\n').map(l => l.trim());
+        while (lines.length && lines[lines.length - 1] === '') lines.pop();
+        if (!lines.length) { showToast('لا توجد نقاط لاعتمادها.', 'warning'); return; }
+        if (lines.length !== cls.students.length) {
+          const first = cls.students[0], lastSt = cls.students[Math.min(lines.length, cls.students.length) - 1];
+          const ok = await confirmAction(`عدد الأسطر (${lines.length}) لا يساوي عدد التلاميذ (${cls.students.length}). ستُسند النقاط بالترتيب من «${first.lastName} ${first.firstName}» إلى «${lastSt.lastName} ${lastSt.firstName}». إذا فاتت القراءة نقطة في الوسط انزاحت البقية — اترك سطرًا فارغًا مكانها. هل تعتمد رغم ذلك؟`);
+          if (!ok) return;
+        }
+        let applied = 0, skipped = 0;
         lines.forEach((line, idx) => {
+          if (!cls.students[idx]) return;
+          if (line === '' || line === '-' || line === '—' || line.includes('غائب')) { skipped++; return; }
           const val = parseFloat(line.replace(',', '.'));
-          if (!isNaN(val) && val >= 0 && val <= 20 && cls.students[idx]) {
+          if (!isNaN(val) && val >= 0 && val <= 20) {
             cls.students[idx][col] = val;
             applied++;
-          }
+          } else skipped++;
         });
         saveState();
         renderGradesTab();
-        showToast(`تم إدراج ${applied} نقطة في الجدول بنجاح!`, 'success');
+        showToast(`تم إدراج ${applied} نقطة${skipped ? ` وتجاوز ${skipped} سطر` : ''} في الجدول. راجع الجدول قبل التصدير.`, 'success');
       });
 
       // Remarks Controls
@@ -3115,9 +3235,9 @@
                   <tr>
                     <td style="border:1px solid #cbd5e1;padding:5px;font-weight:bold;">${escapeHtml(a.student)}</td>
                     <td style="border:1px solid #cbd5e1;padding:5px;">${escapeHtml(a.clsName)}</td>
-                    <td style="border:1px solid #cbd5e1;padding:5px;font-weight:bold;color:${a.type === 'positive' ? '#047857' : '#be123c'};">${a.badge}</td>
-                    <td style="border:1px solid #cbd5e1;padding:5px;">${a.metric}</td>
-                    <td style="border:1px solid #cbd5e1;padding:5px;">${a.action}</td>
+                    <td style="border:1px solid #cbd5e1;padding:5px;font-weight:bold;color:${a.type === 'positive' ? '#047857' : '#be123c'};">${escapeHtml(a.badge)}</td>
+                    <td style="border:1px solid #cbd5e1;padding:5px;">${escapeHtml(a.metric)}</td>
+                    <td style="border:1px solid #cbd5e1;padding:5px;">${escapeHtml(a.action)}</td>
                   </tr>
                 `).join('') || '<tr><td colspan="5" style="border:1px solid #cbd5e1;padding:8px;text-align:center;">لا توجد حالات شاذة مسجلة.</td></tr>'}
               </tbody>
@@ -3202,8 +3322,8 @@
 
       // Initial boot: restore saved state or load rich demo data so app is immediately usable
       const restored = loadState();
-      if (!restored || !getCurrentTermObj().classes.length) {
-        loadDemoData(true);
+      if (!restored && !hasAnyData()) {
+        loadDemoData(true); // first visit only — never over saved data
       } else {
         renderAll();
       }
