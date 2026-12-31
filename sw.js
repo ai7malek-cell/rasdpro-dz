@@ -1,5 +1,5 @@
 // RasdPro DZ Service Worker — غيّر رقم الإصدار عند كل تحديث جديد
-const CACHE_NAME = 'rasdpro-dz-v1.0.3';
+const CACHE_NAME = 'rasdpro-dz-v1.0.4';
 const ASSETS = [
   './', './index.html', './manifest.json', './icon.svg',
   // CDN libraries the app needs, precached so it can work offline

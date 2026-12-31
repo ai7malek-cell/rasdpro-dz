@@ -70,29 +70,63 @@
       color: #b91c1c;
     }
 
-    /* Certificate Styles */
+    /* Certificate Styles — theme via CSS variables (subject or gender) */
     .cert-frame {
+      --cert-primary: #1d4ed8;
+      --cert-secondary: #0284c7;
+      --cert-soft: #eff6ff;
+      --cert-soft2: #f0f9ff;
+      --cert-accent-text: #1e3a8a;
+      --cert-line: #93c5fd;
       position: relative;
-      background: #ffffff;
+      border: 10px double var(--cert-primary);
+      background: radial-gradient(circle at top right, var(--cert-soft) 0%, #ffffff 48%, var(--cert-soft2) 100%);
       border-radius: 12px;
       overflow: hidden;
       box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .cert-male {
-      border: 10px double #1d4ed8;
-      background: radial-gradient(circle at top right, #eff6ff 0%, #ffffff 45%, #f0f9ff 100%);
+    .cert-frame > *:not(.cert-motif) { position: relative; z-index: 1; }
+    .cert-motif {
+      position: absolute;
+      z-index: 0;
+      font-weight: 800;
+      color: var(--cert-primary);
+      opacity: 0.08;
+      pointer-events: none;
+      user-select: none;
+      line-height: 1;
+      white-space: nowrap;
     }
-    .cert-male .cert-accent { color: #1e3a8a; }
-    .cert-male .cert-badge { background: linear-gradient(135deg, #1d4ed8, #0284c7); color: #ffffff; }
-    .cert-male .cert-line { border-color: #93c5fd; }
+    .cert-motif-a { top: 14px; left: 18px; font-size: 64px; transform: rotate(-10deg); }
+    .cert-motif-b { bottom: 10px; right: 18px; font-size: 52px; transform: rotate(8deg); }
+    .cert-frame .cert-accent { color: var(--cert-accent-text); }
+    .cert-frame .cert-badge { background: linear-gradient(135deg, var(--cert-primary), var(--cert-secondary)); color: #ffffff; }
+    .cert-frame .cert-line { border-color: var(--cert-line); }
 
-    .cert-female {
-      border: 10px double #be123c;
-      background: radial-gradient(circle at top right, #fff1f2 0%, #ffffff 45%, #fdf2f8 100%);
-    }
-    .cert-female .cert-accent { color: #881337; }
-    .cert-female .cert-badge { background: linear-gradient(135deg, #be123c, #e11d48); color: #ffffff; }
-    .cert-female .cert-line { border-color: #fda4af; }
+    /* Gender themes (previous behaviour, kept as an option) */
+    .cert-male { --cert-primary:#1d4ed8; --cert-secondary:#0284c7; --cert-soft:#eff6ff; --cert-soft2:#f0f9ff; --cert-accent-text:#1e3a8a; --cert-line:#93c5fd; }
+    .cert-female { --cert-primary:#be123c; --cert-secondary:#e11d48; --cert-soft:#fff1f2; --cert-soft2:#fdf2f8; --cert-accent-text:#881337; --cert-line:#fda4af; }
+
+    /* Subject themes: background, border and badge follow the subject */
+    .cert-subject-english { --cert-primary:#1e3a8a; --cert-secondary:#b91c1c; --cert-soft:#dbeafe; --cert-soft2:#fee2e2; --cert-accent-text:#172554; --cert-line:#93c5fd; }
+    .cert-subject-french { --cert-primary:#1d4ed8; --cert-secondary:#dc2626; --cert-soft:#eff6ff; --cert-soft2:#fef2f2; --cert-accent-text:#1e3a8a; --cert-line:#93c5fd; }
+    .cert-subject-arabic { --cert-primary:#047857; --cert-secondary:#b45309; --cert-soft:#ecfdf5; --cert-soft2:#fffbeb; --cert-accent-text:#064e3b; --cert-line:#6ee7b7; }
+    .cert-subject-foreign3 { --cert-primary:#7c3aed; --cert-secondary:#db2777; --cert-soft:#f5f3ff; --cert-soft2:#fdf2f8; --cert-accent-text:#4c1d95; --cert-line:#c4b5fd; }
+    .cert-subject-math { --cert-primary:#4338ca; --cert-secondary:#0891b2; --cert-soft:#eef2ff; --cert-soft2:#ecfeff; --cert-accent-text:#312e81; --cert-line:#a5b4fc; }
+    .cert-subject-physics { --cert-primary:#0f172a; --cert-secondary:#ea580c; --cert-soft:#e2e8f0; --cert-soft2:#fff7ed; --cert-accent-text:#0f172a; --cert-line:#94a3b8; }
+    .cert-subject-nature { --cert-primary:#15803d; --cert-secondary:#65a30d; --cert-soft:#f0fdf4; --cert-soft2:#f7fee7; --cert-accent-text:#14532d; --cert-line:#86efac; }
+    .cert-subject-history { --cert-primary:#92400e; --cert-secondary:#b45309; --cert-soft:#fffbeb; --cert-soft2:#fef3c7; --cert-accent-text:#78350f; --cert-line:#fcd34d; }
+    .cert-subject-philosophy { --cert-primary:#581c87; --cert-secondary:#475569; --cert-soft:#faf5ff; --cert-soft2:#f8fafc; --cert-accent-text:#3b0764; --cert-line:#d8b4fe; }
+    .cert-subject-islamic { --cert-primary:#0f766e; --cert-secondary:#b45309; --cert-soft:#f0fdfa; --cert-soft2:#fffbeb; --cert-accent-text:#134e4a; --cert-line:#5eead4; }
+    .cert-subject-tech { --cert-primary:#334155; --cert-secondary:#ea580c; --cert-soft:#f8fafc; --cert-soft2:#fff7ed; --cert-accent-text:#1e293b; --cert-line:#cbd5e1; }
+    .cert-subject-computer { --cert-primary:#164e63; --cert-secondary:#0891b2; --cert-soft:#ecfeff; --cert-soft2:#f0fdfa; --cert-accent-text:#083344; --cert-line:#67e8f9; }
+    .cert-subject-accounting { --cert-primary:#0f766e; --cert-secondary:#2563eb; --cert-soft:#f0fdfa; --cert-soft2:#eff6ff; --cert-accent-text:#134e4a; --cert-line:#5eead4; }
+    .cert-subject-economics { --cert-primary:#b45309; --cert-secondary:#15803d; --cert-soft:#fffbeb; --cert-soft2:#f0fdf4; --cert-accent-text:#78350f; --cert-line:#fcd34d; }
+    .cert-subject-law { --cert-primary:#172554; --cert-secondary:#b45309; --cert-soft:#eff6ff; --cert-soft2:#fffbeb; --cert-accent-text:#172554; --cert-line:#93c5fd; }
+    .cert-subject-sport { --cert-primary:#16a34a; --cert-secondary:#f97316; --cert-soft:#f0fdf4; --cert-soft2:#fff7ed; --cert-accent-text:#14532d; --cert-line:#86efac; }
+    .cert-subject-default { --cert-primary:#1d4ed8; --cert-secondary:#b45309; --cert-soft:#eff6ff; --cert-soft2:#fffbeb; --cert-accent-text:#1e3a8a; --cert-line:#93c5fd; }
 
     /* Print Rules */
     @media print {
@@ -691,6 +725,14 @@
               </select>
             </div>
 
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">خلفية الشهادة</label>
+              <select id="cert-bg-mode" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-slate-50">
+                <option value="subject" selected>حسب المادة (لون ورمز كل مادة)</option>
+                <option value="gender">حسب الجنس (أزرق / أحمر)</option>
+              </select>
+            </div>
+
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block font-bold text-slate-600 mb-1">أدنى معدل للطباعة</label>
@@ -746,8 +788,8 @@
         <!-- Live Certificate Preview -->
         <div class="lg:col-span-2 space-y-3">
           <div class="flex items-center justify-between text-xs">
-            <span class="font-bold text-slate-600">معاينة مباشرة للشهادة (أزرق للذكور / أحمر للإناث تلقائياً):</span>
-            <span id="cert-theme-badge" class="px-2.5 py-1 rounded-full font-bold bg-blue-100 text-blue-800">قالب الذكور (أزرق)</span>
+            <span class="font-bold text-slate-600">معاينة مباشرة للشهادة:</span>
+            <span id="cert-theme-badge" class="px-2.5 py-1 rounded-full font-bold bg-blue-100 text-blue-800">خلفية حسب المادة</span>
           </div>
           <div id="cert-preview-container"></div>
         </div>
@@ -2492,10 +2534,37 @@
       return transliterateArabicToLatin(`${student.lastName} ${student.firstName}`);
     }
 
+    const CERT_SUBJECT_THEMES = {
+      'اللغة الإنجليزية': { cls: 'cert-subject-english', motif: 'Aa Bb', motif2: 'Hello!' },
+      'اللغة الفرنسية': { cls: 'cert-subject-french', motif: 'Aa', motif2: 'Bonjour' },
+      'اللغة العربية': { cls: 'cert-subject-arabic', motif: 'ض ع', motif2: '✒' },
+      'لغة أجنبية 3': { cls: 'cert-subject-foreign3', motif: 'Aa Ñ', motif2: '¡Hola!' },
+      'رياضيات': { cls: 'cert-subject-math', motif: '∑ π √', motif2: '∞ ÷ ×' },
+      'فيزياء': { cls: 'cert-subject-physics', motif: '⚛', motif2: 'E=mc²' },
+      'علوم طبيعية': { cls: 'cert-subject-nature', motif: '🧬', motif2: '🌿' },
+      'تاريخ وجغرافيا': { cls: 'cert-subject-history', motif: '🗺', motif2: '⏳' },
+      'فلسفة': { cls: 'cert-subject-philosophy', motif: '؟', motif2: '💭' },
+      'علوم إسلامية': { cls: 'cert-subject-islamic', motif: '۞', motif2: '☪' },
+      'تكنولوجيا': { cls: 'cert-subject-tech', motif: '⚙', motif2: '🔧' },
+      'إعلام آلي': { cls: 'cert-subject-computer', motif: '</>', motif2: '{ 01 }' },
+      'تسيير محاسبي': { cls: 'cert-subject-accounting', motif: '📊', motif2: '%' },
+      'اقتصاد': { cls: 'cert-subject-economics', motif: '📈', motif2: '€' },
+      'قانون': { cls: 'cert-subject-law', motif: '⚖', motif2: '§' },
+      'تربية بدنية': { cls: 'cert-subject-sport', motif: '🏆', motif2: '⚽' }
+    };
+    function getCertSubjectTheme(cls) {
+      return CERT_SUBJECT_THEMES[cls.subjectKey] || { cls: 'cert-subject-default', motif: '★', motif2: '✦' };
+    }
+
     function buildCertificateHTML(student, cls, forPrint = false) {
       const avg = computeAverage(student, cls.formula) ?? 0;
       const isF = student.gender === 'F';
-      const themeClass = isF ? 'cert-female' : 'cert-male';
+      const bgMode = document.getElementById('cert-bg-mode')?.value || 'subject';
+      const subjectTheme = getCertSubjectTheme(cls);
+      const themeClass = bgMode === 'gender' ? (isF ? 'cert-female' : 'cert-male') : subjectTheme.cls;
+      const motifHtml = bgMode === 'subject'
+        ? `<span class="cert-motif cert-motif-a" aria-hidden="true">${escapeHtml(subjectTheme.motif)}</span><span class="cert-motif cert-motif-b" aria-hidden="true">${escapeHtml(subjectTheme.motif2)}</span>`
+        : '';
       const mode = document.getElementById('cert-lang-mode').value;
       const langs = mode.split('-'); // e.g. ['ar', 'en'] or ['ar'] or ['fr', 'en']
       const hasAr = langs.includes('ar');
@@ -2625,6 +2694,7 @@
 
       return `
         <div class="cert-frame ${themeClass} p-6 sm:p-8 text-center space-y-3" dir="rtl">
+          ${motifHtml}
           ${logosBar}
           <div class="space-y-0.5">${renderPairedLines(headerLine, 'text-[11px] font-bold text-slate-600')}</div>
           <div class="space-y-0.5">${renderPairedLines(schoolLine, 'text-xs font-extrabold text-slate-700')}</div>
@@ -2675,7 +2745,11 @@
       if (!student) return;
 
       const themeBadge = document.getElementById('cert-theme-badge');
-      if (student.gender === 'F') {
+      const bgMode = document.getElementById('cert-bg-mode')?.value || 'subject';
+      if (bgMode === 'subject') {
+        themeBadge.className = 'px-2.5 py-1 rounded-full font-bold bg-indigo-100 text-indigo-800';
+        themeBadge.textContent = `خلفية المادة: ${cls.subject}`;
+      } else if (student.gender === 'F') {
         themeBadge.className = 'px-2.5 py-1 rounded-full font-bold bg-rose-100 text-rose-800';
         themeBadge.textContent = 'قالب الإناث (أحمر)';
       } else {
@@ -3463,7 +3537,7 @@
       });
 
       // Certificates Controls
-      ['cert-class-select', 'cert-lang-mode', 'cert-min-avg', 'cert-student-select', 'sig-censor', 'sig-director', 'sig-teacher', 'sig-censor-label', 'sig-director-label', 'sig-teacher-label'].forEach(id => {
+      ['cert-class-select', 'cert-lang-mode', 'cert-bg-mode', 'cert-min-avg', 'cert-student-select', 'sig-censor', 'sig-director', 'sig-teacher', 'sig-censor-label', 'sig-director-label', 'sig-teacher-label'].forEach(id => {
         document.getElementById(id).addEventListener('input', renderCertificatesTab);
         document.getElementById(id).addEventListener('change', renderCertificatesTab);
       });
