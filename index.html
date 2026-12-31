@@ -50,6 +50,20 @@
       border-color: #2563eb;
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
     }
+    .grade-input.voice-current {
+      border-color: #059669;
+      background-color: #ecfdf5;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.35);
+    }
+    .voice-mic-btn.active {
+      background-color: #e11d48;
+      color: #ffffff;
+      animation: voicePulse 1s ease-in-out infinite;
+    }
+    @keyframes voicePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(225, 29, 72, 0); }
+    }
     .grade-input.invalid {
       border-color: #dc2626;
       background-color: #fef2f2;
@@ -291,20 +305,14 @@
               <i data-lucide="mic" class="w-5 h-5"></i>
             </div>
             <div>
-              <h3 class="text-sm font-extrabold">الحجز الشفهي السريع للنقاط (مجاني بالكامل عبر المتصفح)</h3>
-              <p class="text-xs text-indigo-200">اختر العمود وانطق النقاط بالترتيب (مثلاً: "14.5" أو "خمسة عشر ونصف") وسينتقل المؤشر تلقائياً للتلميذ الموالي.</p>
+              <h3 class="text-sm font-extrabold">الإملاء الشفهي الرقمي للنقاط فقط</h3>
+              <p class="text-xs text-indigo-200"><strong>إملاء كلي:</strong> ينتقل خانة بخانة من اليمين إلى اليسار (مستمر ← شفوي ← فرض ← اختبار) ثم للتلميذ الموالي. <strong>إملاء فردي:</strong> اضغط أيقونة الميكروفون بجانب أي تلميذ فيملي خاناته وحده بنفس الترتيب ويتوقف تلقائيًا.</p>
             </div>
           </div>
           <button type="button" id="btn-close-voice" class="text-indigo-300 hover:text-white text-xs font-bold px-2 py-1 rounded bg-indigo-900">إغلاق</button>
         </div>
 
         <div class="flex flex-wrap items-center gap-3 pt-2">
-          <select id="voice-column" class="bg-indigo-900 border border-indigo-700 rounded-lg px-3 py-1.5 text-xs font-bold text-white">
-            <option value="cc">التقييم المستمر /20</option>
-            <option value="oral">شفوي / تطبيقي /20</option>
-            <option value="test">معدل الفروض /20</option>
-            <option value="exam">الاختبار /20</option>
-          </select>
           <select id="voice-lang" class="bg-indigo-900 border border-indigo-700 rounded-lg px-3 py-1.5 text-xs font-bold text-white">
             <option value="ar-DZ">العربية (الجزائر)</option>
             <option value="fr-FR">الفرنسية (FR)</option>
@@ -312,7 +320,7 @@
           </select>
           <button type="button" id="btn-start-voice" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 transition">
             <i data-lucide="play" class="w-4 h-4"></i>
-            <span>بدء الاستماع</span>
+            <span>بدء الإملاء الكلي</span>
           </button>
           <button type="button" id="btn-stop-voice" class="hidden px-4 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition">
             <i data-lucide="square" class="w-4 h-4"></i>
@@ -322,7 +330,7 @@
         </div>
         <div class="bg-indigo-900/60 rounded-xl p-3 text-xs text-indigo-100 flex items-center justify-between">
           <span id="voice-transcript">النص المسموع سيظهر هنا...</span>
-          <span class="text-indigo-300" id="voice-hint">قل "التالي" للتجاوز أو "تراجع" لإلغاء آخر نقطة</span>
+          <span class="text-indigo-300" id="voice-hint">أوامر: "التالي" للتخطي • "غائب" • "تراجع" • "توقف" — ويمكنك إملاء عدة نقاط في جملة واحدة</span>
         </div>
       </div>
 
@@ -401,6 +409,7 @@
               <tr class="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-600">
                 <th class="py-3 px-3 w-10 text-center">#</th>
                 <th class="py-3 px-3">اللقب والاسم</th>
+                <th class="py-3 px-2 text-center w-16">إملاء فردي</th>
                 <th class="py-3 px-2 text-center w-16">الجنس</th>
                 <th class="py-3 px-2 text-center">التقييم المستمر</th>
                 <th class="py-3 px-2 text-center" id="th-oral">شفوي / تطبيقي</th>
@@ -1746,6 +1755,11 @@
               <div class="font-extrabold text-slate-800">${escapeHtml(st.lastName)} ${escapeHtml(st.firstName)}</div>
               <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(st.matricule)}</div>
             </td>
+            <td class="py-2 px-2 text-center">
+              <button type="button" data-mic-idx="${idx}" title="إملاء فردي لهذا التلميذ: خانة بخانة من اليمين إلى اليسار" class="voice-mic-btn ${voiceState.active && voiceState.mode === 'individual' && voiceState.onlyIdx === idx ? 'active' : ''} p-2 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition">
+                <i data-lucide="mic" class="w-4 h-4"></i>
+              </button>
+            </td>
             <td class="py-2 px-2 text-center">${genderBtn}</td>
             <td class="py-2 px-2 text-center">
               <input type="number" step="0.25" min="0" max="20" data-idx="${idx}" data-field="cc" value="${escapeHtml(st.cc)}" ${st.absent ? 'disabled' : ''} class="grade-input" />
@@ -1790,12 +1804,30 @@
           saveState();
           updateSingleAvgCell(activeClass, i);
         });
+        inp.addEventListener('click', (e) => {
+          // During global dictation, clicking a cell moves the cursor there.
+          if (voiceState.active && voiceState.mode === 'global') {
+            const pos = voiceState.sequence.findIndex(c => c.idx === parseInt(e.target.dataset.idx, 10) && c.field === e.target.dataset.field);
+            if (pos >= 0) { voiceState.pos = pos; highlightVoiceCell(); updateVoiceTargetDisplay(); }
+          }
+        });
         inp.addEventListener('keydown', (e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
             const nextIdx = parseInt(e.target.dataset.idx, 10) + 1;
             const nextInp = tbody.querySelector(`.grade-input[data-idx="${nextIdx}"][data-field="${e.target.dataset.field}"]`);
             if (nextInp) { nextInp.focus(); nextInp.select(); }
+          }
+        });
+      });
+
+      tbody.querySelectorAll('.voice-mic-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.dataset.micIdx, 10);
+          if (voiceState.active && voiceState.mode === 'individual' && voiceState.onlyIdx === i) {
+            stopVoiceDictation('أُوقف الإملاء الفردي.');
+          } else {
+            startVoiceDictation('individual', i);
           }
         });
       });
@@ -2684,8 +2716,15 @@
     // 11. VOICE ENTRY (WEB SPEECH API)
     // =========================================================================
     let speechRec = null;
-    let voiceIdx = 0;
-    let voiceUndoStack = [];
+    const VOICE_FIELDS = [
+      { key: 'cc', label: 'التقييم المستمر' },
+      { key: 'oral', label: 'شفوي / تطبيقي' },
+      { key: 'test', label: 'معدل الفروض' },
+      { key: 'exam', label: 'الاختبار' }
+    ];
+    // mode: 'global' = every student, cell by cell right-to-left;
+    //       'individual' = one student only, same right-to-left order.
+    let voiceState = { active: false, wantActive: false, mode: null, onlyIdx: null, sequence: [], pos: 0, undoStack: [] };
 
     function parseSpokenNumber(text) {
       const norm = (x) => ' ' + String(x || '').toLowerCase()
@@ -2731,11 +2770,226 @@
       return v !== null && v >= 0 && v <= 20 ? v : null;
     }
 
+    // Extract EVERY grade from one utterance, e.g. "14.5 16 12" or
+    // "أربعة عشر ونصف خمسة عشر اثنا عشر وربع" -> [14.5, 15, 12.25]
+    function parseSpokenNumbers(text) {
+      const digitMatches = String(text || '').match(/\d+(?:[.,]\d+)?/g);
+      if (digitMatches && digitMatches.length) {
+        return digitMatches.map(m => parseFloat(m.replace(',', '.'))).filter(n => n >= 0 && n <= 20);
+      }
+      const norm = (x) => String(x || '').toLowerCase()
+        .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+        .replace(/[^\u0600-\u06FF\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      const arMap = {
+        'صفر': 0, 'واحد': 1, 'اثنان': 2, 'اثنين': 2, 'ثلاثه': 3, 'اربعه': 4, 'خمسه': 5,
+        'سته': 6, 'سبعه': 7, 'ثمانيه': 8, 'تسعه': 9, 'عشره': 10,
+        'احد عشر': 11, 'احدي عشر': 11, 'اثنا عشر': 12, 'اثني عشر': 12,
+        'ثلاثه عشر': 13, 'اربعه عشر': 14, 'خمسه عشر': 15, 'سته عشر': 16,
+        'سبعه عشر': 17, 'ثمانيه عشر': 18, 'تسعه عشر': 19, 'عشرون': 20, 'عشرين': 20
+      };
+      const tokens = norm(text).split(' ').filter(Boolean);
+      const out = [];
+      let i = 0;
+      while (i < tokens.length) {
+        let value = null, used = 0;
+        for (let len = 3; len >= 1; len--) {
+          const phrase = tokens.slice(i, i + len).join(' ');
+          if (phrase in arMap) { value = arMap[phrase]; used = len; break; }
+        }
+        if (value === null) { i++; continue; }
+        i += used;
+        // Fraction suffix: ونصف / وربع / وثلاثة أرباع
+        if (tokens[i] === 'وثلاثه' && tokens[i + 1] === 'ارباع') { value += 0.75; i += 2; }
+        else if (tokens[i] === 'ونصف') { value += 0.5; i++; }
+        else if (tokens[i] === 'وربع') { value += 0.25; i++; }
+        // Spoken decimal: فاصلة + number word
+        else if (tokens[i] === 'فاصله' || tokens[i] === 'نقطه') {
+          let frac = null, fUsed = 0;
+          for (let len = 2; len >= 1; len--) {
+            const phrase = tokens.slice(i + 1, i + 1 + len).join(' ');
+            if (phrase in arMap) { frac = arMap[phrase]; fUsed = len; break; }
+          }
+          if (frac !== null) { value += frac >= 10 ? frac / 100 : frac / 10; i += 1 + fUsed; }
+        }
+        if (value >= 0 && value <= 20) out.push(Math.round(value * 100) / 100);
+      }
+      return out;
+    }
+
+    function voiceFieldsFor(cls) {
+      return VOICE_FIELDS.filter(f => f.key !== 'oral' || cls.formula.hasOral);
+    }
+
+    function buildVoiceSequence(cls, mode, onlyIdx) {
+      const fields = voiceFieldsFor(cls);
+      const seq = [];
+      cls.students.forEach((st, idx) => {
+        if (st.absent) return;
+        if (mode === 'individual' && idx !== onlyIdx) return;
+        // Right-to-left across the grade cells: cc -> oral -> test -> exam
+        fields.forEach(f => seq.push({ idx, field: f.key, label: f.label }));
+      });
+      return seq;
+    }
+
     function updateVoiceTargetDisplay() {
+      const el = document.getElementById('voice-target-student');
+      if (!el) return;
       const cls = getActiveClass();
-      if (!cls || !cls.students[voiceIdx]) return;
-      const st = cls.students[voiceIdx];
-      document.getElementById('voice-target-student').textContent = `التلميذ (${voiceIdx + 1}/${cls.students.length}): ${st.lastName} ${st.firstName}`;
+      if (!voiceState.active || !cls || !voiceState.sequence[voiceState.pos]) {
+        el.textContent = 'الإملاء متوقف — ابدأ الإملاء الكلي أو اضغط ميكروفون تلميذ';
+        return;
+      }
+      const cell = voiceState.sequence[voiceState.pos];
+      const st = cls.students[cell.idx];
+      const modeLabel = voiceState.mode === 'individual' ? 'فردي' : 'كلي';
+      el.textContent = `${modeLabel} • ${st.lastName} ${st.firstName} • خانة: ${cell.label} • ${voiceState.pos + 1}/${voiceState.sequence.length}`;
+    }
+
+    function highlightVoiceCell() {
+      document.querySelectorAll('.grade-input.voice-current').forEach(el => el.classList.remove('voice-current'));
+      if (!voiceState.active) return;
+      const cell = voiceState.sequence[voiceState.pos];
+      if (!cell) return;
+      const inp = document.querySelector(`.grade-input[data-idx="${cell.idx}"][data-field="${cell.field}"]`);
+      if (inp) {
+        inp.classList.add('voice-current');
+        inp.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }
+
+    function syncVoiceButtons() {
+      document.getElementById('btn-start-voice').classList.toggle('hidden', voiceState.active);
+      document.getElementById('btn-stop-voice').classList.toggle('hidden', !voiceState.active);
+    }
+
+    function stopVoiceDictation(message) {
+      voiceState.wantActive = false;
+      voiceState.active = false;
+      if (speechRec) { try { speechRec.stop(); } catch (_) {} speechRec = null; }
+      syncVoiceButtons();
+      updateVoiceTargetDisplay();
+      renderGradesTab();
+      if (message) showToast(message, 'info');
+    }
+
+    function advanceVoiceCursor(steps = 1) {
+      voiceState.pos += steps;
+      if (voiceState.pos >= voiceState.sequence.length) {
+        stopVoiceDictation(voiceState.mode === 'individual'
+          ? 'اكتمل إملاء هذا التلميذ ✓'
+          : 'اكتمل الإملاء الكلي للفوج ✓ راجع الجدول قبل التصدير.');
+        return false;
+      }
+      return true;
+    }
+
+    function handleVoiceTranscript(transcript) {
+      const cls = getActiveClass();
+      if (!cls || !voiceState.active) return;
+      const text = String(transcript || '').trim();
+      document.getElementById('voice-transcript').textContent = `تم سماع: "${text}"`;
+      const cell = voiceState.sequence[voiceState.pos];
+      if (!cell) return;
+
+      if (/توقف|إيقاف|ايقاف|خلاص|stop/i.test(text)) { stopVoiceDictation('أُوقف الإملاء.'); return; }
+      if (/تراجع|back/i.test(text)) {
+        const undo = voiceState.undoStack.pop();
+        if (undo) {
+          cls.students[undo.idx][undo.field] = undo.prev;
+          voiceState.pos = undo.pos;
+          saveState(); renderGradesTab(); highlightVoiceCell(); updateVoiceTargetDisplay();
+          showToast('أُلغيت آخر نقطة.', 'info');
+        }
+        return;
+      }
+      if (/غائب|absent/i.test(text)) {
+        cls.students[cell.idx].absent = true;
+        voiceState.sequence = buildVoiceSequence(cls, voiceState.mode, voiceState.onlyIdx);
+        saveState(); renderGradesTab();
+        if (!voiceState.sequence.length || voiceState.pos >= voiceState.sequence.length) {
+          stopVoiceDictation('سُجّل الغياب واكتمل الإملاء.');
+          return;
+        }
+        highlightVoiceCell(); updateVoiceTargetDisplay();
+        return;
+      }
+      if (/التالي|تخطي|next|skip/i.test(text)) {
+        if (advanceVoiceCursor(1)) { highlightVoiceCell(); updateVoiceTargetDisplay(); }
+        return;
+      }
+
+      const numbers = parseSpokenNumbers(text);
+      if (!numbers.length) {
+        document.getElementById('voice-transcript').textContent = `لم أفهم رقمًا في: "${text}" — انطق النقطة فقط`;
+        return;
+      }
+      for (const num of numbers) {
+        const cur = voiceState.sequence[voiceState.pos];
+        if (!cur) break;
+        voiceState.undoStack.push({ pos: voiceState.pos, idx: cur.idx, field: cur.field, prev: cls.students[cur.idx][cur.field] });
+        cls.students[cur.idx][cur.field] = num;
+        if (!advanceVoiceCursor(1)) { saveState(); renderGradesTab(); return; }
+      }
+      saveState();
+      renderGradesTab();
+      highlightVoiceCell();
+      updateVoiceTargetDisplay();
+    }
+
+    function startVoiceDictation(mode, onlyIdx = null) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast('المتصفح الحالي لا يدعم التعرف الصوتي (استخدم Chrome أو Edge).', 'warning');
+        return;
+      }
+      const cls = getActiveClass();
+      if (!cls) { showToast('حمّل بيانات فوج أولًا.', 'warning'); return; }
+      if (mode === 'individual' && cls.students[onlyIdx]?.absent) {
+        showToast('هذا التلميذ مسجّل غائبًا — ألغِ الغياب أولًا.', 'warning');
+        return;
+      }
+      const sequence = buildVoiceSequence(cls, mode, onlyIdx);
+      if (!sequence.length) { showToast('لا توجد خانات للإملاء في هذا الفوج.', 'warning'); return; }
+      if (speechRec) { voiceState.wantActive = false; try { speechRec.stop(); } catch (_) {} speechRec = null; }
+
+      // Start at the first empty cell, otherwise from the beginning.
+      let startPos = sequence.findIndex(c => cls.students[c.idx][c.field] === '' || cls.students[c.idx][c.field] === null || cls.students[c.idx][c.field] === undefined);
+      if (startPos < 0) startPos = 0;
+      voiceState = { active: true, wantActive: true, mode, onlyIdx, sequence, pos: startPos, undoStack: [] };
+
+      document.getElementById('voice-panel').classList.remove('hidden');
+      document.getElementById('voice-transcript').textContent = mode === 'individual'
+        ? `إملاء فردي: ${cls.students[onlyIdx].lastName} ${cls.students[onlyIdx].firstName} — انطق النقاط من اليمين إلى اليسار`
+        : 'إملاء كلي: انطق النقاط خانة بخانة من اليمين إلى اليسار';
+      syncVoiceButtons();
+      renderGradesTab();
+      highlightVoiceCell();
+      updateVoiceTargetDisplay();
+
+      speechRec = new SR();
+      speechRec.lang = document.getElementById('voice-lang').value;
+      speechRec.continuous = true;
+      speechRec.interimResults = true;
+      speechRec.onresult = (event) => {
+        for (let r = event.resultIndex; r < event.results.length; r++) {
+          const res = event.results[r];
+          if (res.isFinal) handleVoiceTranscript(res[0].transcript);
+          else document.getElementById('voice-transcript').textContent = `... ${res[0].transcript}`;
+        }
+      };
+      speechRec.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          stopVoiceDictation('رُفض إذن الميكروفون — اسمح به من إعدادات المتصفح.');
+        }
+        // 'no-speech' / 'aborted': onend restarts while dictation is wanted.
+      };
+      speechRec.onend = () => {
+        if (voiceState.wantActive && speechRec) {
+          try { speechRec.start(); } catch (_) {}
+        }
+      };
+      try { speechRec.start(); } catch (_) {}
     }
 
     // =========================================================================
@@ -2957,77 +3211,17 @@
       // Student search
       document.getElementById('student-search').addEventListener('input', renderGradesTab);
 
-      // Voice Drawer
+      // Voice dictation: global (all students) + individual (per-student mic)
       document.getElementById('btn-toggle-voice').addEventListener('click', () => {
         document.getElementById('voice-panel').classList.toggle('hidden');
-        voiceIdx = 0;
         updateVoiceTargetDisplay();
       });
       document.getElementById('btn-close-voice').addEventListener('click', () => {
-        if (speechRec) speechRec.stop();
+        stopVoiceDictation();
         document.getElementById('voice-panel').classList.add('hidden');
       });
-      document.getElementById('btn-start-voice').addEventListener('click', () => {
-        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SR) {
-          showToast('المتصفح الحالي لا يدعم التعرف الصوتي (استخدم Chrome أو Edge).', 'warning');
-          return;
-        }
-        const cls = getActiveClass();
-        if (!cls) return;
-        speechRec = new SR();
-        speechRec.lang = document.getElementById('voice-lang').value;
-        speechRec.continuous = true;
-        speechRec.interimResults = false;
-        speechRec.onresult = (event) => {
-          const last = event.results[event.results.length - 1][0].transcript;
-          document.getElementById('voice-transcript').textContent = `تم سماع: "${last}"`;
-          if (last.includes('التالي') || last.toLowerCase().includes('next')) {
-            voiceIdx = Math.min(cls.students.length - 1, voiceIdx + 1);
-            updateVoiceTargetDisplay();
-            return;
-          }
-          if (last.includes('تراجع') || last.toLowerCase().includes('back')) {
-            const undo = voiceUndoStack.pop();
-            if (undo && cls.students[undo.idx]) {
-              cls.students[undo.idx][undo.col] = undo.prev;
-              voiceIdx = undo.idx;
-              saveState();
-              renderGradesTab();
-              showToast('أُلغيت آخر نقطة صوتية.', 'info');
-            } else {
-              voiceIdx = Math.max(0, voiceIdx - 1);
-            }
-            updateVoiceTargetDisplay();
-            return;
-          }
-          const num = parseSpokenNumber(last);
-          if (num !== null && cls.students[voiceIdx]) {
-            const col = document.getElementById('voice-column').value;
-            voiceUndoStack.push({ idx: voiceIdx, col, prev: cls.students[voiceIdx][col] });
-            cls.students[voiceIdx][col] = num;
-            saveState();
-            voiceIdx = Math.min(cls.students.length - 1, voiceIdx + 1);
-            updateVoiceTargetDisplay();
-            renderGradesTab();
-          }
-        };
-        const resetVoiceButtons = () => {
-          document.getElementById('btn-start-voice').classList.remove('hidden');
-          document.getElementById('btn-stop-voice').classList.add('hidden');
-        };
-        speechRec.onend = resetVoiceButtons;
-        speechRec.onerror = () => { resetVoiceButtons(); showToast('توقف التعرف الصوتي. اضغط بدء الاستماع من جديد.', 'warning'); };
-        speechRec.start();
-        document.getElementById('btn-start-voice').classList.add('hidden');
-        document.getElementById('btn-stop-voice').classList.remove('hidden');
-        updateVoiceTargetDisplay();
-      });
-      document.getElementById('btn-stop-voice').addEventListener('click', () => {
-        if (speechRec) speechRec.stop();
-        document.getElementById('btn-start-voice').classList.remove('hidden');
-        document.getElementById('btn-stop-voice').classList.add('hidden');
-      });
+      document.getElementById('btn-start-voice').addEventListener('click', () => startVoiceDictation('global'));
+      document.getElementById('btn-stop-voice').addEventListener('click', () => stopVoiceDictation('أُوقف الإملاء.'));
 
       // OCR / Camera Drawer
       document.getElementById('btn-toggle-ocr').addEventListener('click', () => {
